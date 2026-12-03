@@ -1,67 +1,217 @@
-<div class="cad-card-container">
+<section class="cad-card-container" aria-labelledby="plano-heading">
   <header class="cad-toolbar">
     <div class="toolbar-title">
       <div class="title-with-badge">
-        <h4>Mapa Interactivo de Riego</h4>
-        <span class="scale-indicator">Vista de Terreno</span>
+        <h3 id="plano-heading">Plano de riego</h3>
       </div>
-      <p>Estira los bordes para cambiar los metros o haz clic en los círculos para abrir y cerrar compuertas.</p>
+      <p>Predio rectangular a escala según las medidas ingresadas.</p>
     </div>
-    
+
     <div class="topographic-legend">
       <span class="legend-item" title="Canal principal que trae el agua hacia tu terreno">
         <span class="dot-color dot-matriz"></span> Acequia Principal
       </span>
-      <span class="legend-item" title="Líneas de distribución interna; puedes arrastrarlas para moverlas">
+      <span
+        class="legend-item"
+        title="Líneas de distribución interna; puedes arrastrarlas para moverlas"
+      >
         <span class="dot-color dot-regadera"></span> Canaleta (Arrastrar)
       </span>
-      <span class="legend-item" title="Paso abierto: el agua está regando el sector">
+      <span class="legend-item" title="Compuerta abierta en la simulación">
         <span class="dot-color dot-compuerta-on"></span> Abierta
       </span>
       <span class="legend-item" title="Paso cerrado: el agua está cortada">
         <span class="dot-color dot-compuerta-off"></span> Cerrada
       </span>
-      <span class="legend-item" title="Líneas que muestran la inclinación del suelo">
-        <span class="dot-color dot-curva"></span> Desnivel del Suelo
+      <span *ngIf="mostrarRelieve" class="legend-item" title="Curvas ilustrativas del croquis">
+        <span class="dot-color dot-curva"></span> Relieve ilustrativo
       </span>
     </div>
   </header>
 
-  <div class="canvas-viewport" #canvasWrapper>
-    <svg #svgElement class="cad-svg" viewBox="0 0 1100 680" preserveAspectRatio="xMidYMid meet">
+  <div class="plano-resumen">
+    <dl>
+      <div>
+        <dt>Dimensiones</dt>
+        <dd>{{ anchoM | number: '1.0-2' }} × {{ largoM | number: '1.0-2' }} m</dd>
+      </div>
+      <div>
+        <dt>Superficie</dt>
+        <dd>{{ anchoM * largoM | number: '1.0-2' }} m²</dd>
+      </div>
+      <div>
+        <dt>Pendiente del canal</dt>
+        <dd>{{ pendientePorc | number: '1.0-3' }} %</dd>
+      </div>
+      <div>
+        <dt>Caudal simulado</dt>
+        <dd>{{ caudalLps | number }} L/s</dd>
+      </div>
+      <div>
+        <dt>Compuertas abiertas</dt>
+        <dd>{{ compuertasAbiertas }} de {{ canaletas.length }}</dd>
+      </div>
+    </dl>
+    <div class="plano-zoom" role="group" aria-label="Zoom del plano">
+      <button
+        type="button"
+        aria-label="Alejar plano"
+        [disabled]="zoom === 100"
+        (click)="cambiarZoom(-25)"
+      >
+        −
+      </button>
+      <button
+        type="button"
+        aria-label="Restablecer zoom"
+        [disabled]="zoom === 100"
+        (click)="zoom = 100"
+      >
+        {{ zoom }} %
+      </button>
+      <button
+        type="button"
+        aria-label="Acercar plano"
+        [disabled]="zoom === 150"
+        (click)="cambiarZoom(25)"
+      >
+        +
+      </button>
+    </div>
+  </div>
+
+  <div class="plano-herramientas" role="group" aria-label="Herramientas del plano">
+    <button type="button" [attr.aria-pressed]="modoMedicion" (click)="modoMedicion = !modoMedicion">
+      <app-dashboard-icon nombre="regla" /> Medir distancia
+    </button>
+    <button
+      type="button"
+      [attr.aria-pressed]="mostrarCuarteles"
+      (click)="mostrarCuarteles = !mostrarCuarteles"
+    >
+      Cuarteles
+    </button>
+    <button
+      type="button"
+      [attr.aria-pressed]="mostrarRelieve"
+      (click)="mostrarRelieve = !mostrarRelieve"
+    >
+      Relieve ilustrativo
+    </button>
+  </div>
+
+  @if (modoMedicion) {
+    <section class="panel-medicion" aria-labelledby="medicion-heading">
+      <div class="medicion-encabezado">
+        <div>
+          <h4 id="medicion-heading">Medición horizontal</h4>
+          <p>Marca dos puntos dentro del predio o usa la diagonal entre esquinas.</p>
+        </div>
+        <div class="plano-herramientas">
+          <button type="button" (click)="medirDiagonal()">Medir diagonal</button>
+          <button type="button" [disabled]="!puntoA" (click)="limpiarMedicion()">
+            Limpiar medición
+          </button>
+        </div>
+      </div>
+      <label class="ajuste-esquinas">
+        <input
+          type="checkbox"
+          [checked]="ajustarEsquinas"
+          (change)="ajustarEsquinas = !ajustarEsquinas"
+        />
+        Ajustar a las esquinas cercanas
+      </label>
+      <div class="medicion-estado" role="status">
+        @if (medicion; as resultado) {
+          <dl>
+            <div>
+              <dt>Distancia</dt>
+              <dd>{{ resultado.distancia | number: '1.0-2' }} m</dd>
+            </div>
+            <div>
+              <dt>En el ancho</dt>
+              <dd>{{ resultado.ancho | number: '1.0-2' }} m</dd>
+            </div>
+            <div>
+              <dt>En el largo</dt>
+              <dd>{{ resultado.largo | number: '1.0-2' }} m</dd>
+            </div>
+          </dl>
+        } @else {
+          <p>{{ puntoA ? 'Marca el segundo punto.' : 'Marca el primer punto.' }}</p>
+        }
+      </div>
+    </section>
+  }
+
+  <div class="canvas-viewport">
+    <svg
+      #svgElement
+      class="cad-svg"
+      [attr.viewBox]="vistaPlano"
+      preserveAspectRatio="xMidYMid meet"
+      aria-label="Croquis interactivo del predio"
+    >
       <defs>
         <pattern id="cad-cross-grid" width="35" height="35" patternUnits="userSpaceOnUse">
-          <path d="M 17.5 14 L 17.5 21 M 14 17.5 L 21 17.5" stroke="rgba(255, 255, 255, 0.07)" stroke-width="0.9"/>
+          <path
+            d="M 17.5 14 L 17.5 21 M 14 17.5 L 21 17.5"
+            stroke="rgba(255, 255, 255, 0.07)"
+            stroke-width="0.9"
+          />
         </pattern>
 
         <filter id="shadow-terraplen-pro" x="-12%" y="-12%" width="128%" height="128%">
-          <feDropShadow dx="0" dy="18" stdDeviation="15" flood-color="#000000" flood-opacity="0.85"/>
+          <feDropShadow
+            dx="0"
+            dy="18"
+            stdDeviation="15"
+            flood-color="#000000"
+            flood-opacity="0.85"
+          />
         </filter>
 
         <linearGradient id="relief-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgba(255,255,255,0.08)"/>
-          <stop offset="100%" stop-color="rgba(0,0,0,0.4)"/>
+          <stop offset="0%" stop-color="rgba(255,255,255,0.08)" />
+          <stop offset="100%" stop-color="rgba(0,0,0,0.4)" />
         </linearGradient>
 
         <pattern id="crop-texture-pro" width="20" height="20" patternUnits="userSpaceOnUse">
-          <line x1="0" y1="10" x2="20" y2="10" stroke="rgba(255,255,255,0.07)" stroke-width="1.8" stroke-dasharray="3,4"/>
-          <circle cx="10" cy="10" r="1.4" fill="rgba(255,255,255,0.1)"/>
+          <line
+            x1="0"
+            y1="10"
+            x2="20"
+            y2="10"
+            stroke="rgba(255,255,255,0.07)"
+            stroke-width="1.8"
+            stroke-dasharray="3,4"
+          />
+          <circle cx="10" cy="10" r="1.4" fill="rgba(255,255,255,0.1)" />
         </pattern>
 
         <linearGradient id="stream-matriz-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#0284c7"/>
-          <stop offset="50%" stop-color="#38bdf8"/>
-          <stop offset="100%" stop-color="#0284c7"/>
+          <stop offset="0%" stop-color="#0284c7" />
+          <stop offset="50%" stop-color="#38bdf8" />
+          <stop offset="100%" stop-color="#0284c7" />
         </linearGradient>
 
         <linearGradient id="stream-matriz-vert" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#0284c7"/>
-          <stop offset="50%" stop-color="#38bdf8"/>
-          <stop offset="100%" stop-color="#0284c7"/>
+          <stop offset="0%" stop-color="#0284c7" />
+          <stop offset="50%" stop-color="#38bdf8" />
+          <stop offset="100%" stop-color="#0284c7" />
         </linearGradient>
 
-        <marker id="stream-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-          <path d="M 0 2 L 7 5 L 0 8 z" fill="#38bdf8"/>
+        <marker
+          id="stream-arrow"
+          viewBox="0 0 10 10"
+          refX="6"
+          refY="5"
+          markerWidth="5"
+          markerHeight="5"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 2 L 7 5 L 0 8 z" fill="#38bdf8" />
         </marker>
       </defs>
 
@@ -70,120 +220,206 @@
 
       <!-- 2. COTA SUPERIOR -->
       <g class="layer-cota" pointer-events="none">
-        <line [attr.x1]="geom.x" y1="28" [attr.x2]="geom.x + geom.w" y2="28" stroke="#334155" stroke-width="1.2" stroke-dasharray="4,4"/>
-        <line [attr.x1]="geom.x" y1="21" [attr.x2]="geom.x" y2="35" stroke="#64748b" stroke-width="1.5"/>
-        <line [attr.x1]="geom.x + geom.w" y1="21" [attr.x2]="geom.x + geom.w" y2="35" stroke="#64748b" stroke-width="1.5"/>
+        <line
+          [attr.x1]="geom.x"
+          [attr.y1]="geom.y - 48"
+          [attr.x2]="geom.x + geom.w"
+          [attr.y2]="geom.y - 48"
+          stroke="#334155"
+          stroke-width="1.2"
+          stroke-dasharray="4,4"
+        />
+        <line
+          [attr.x1]="geom.x"
+          [attr.y1]="geom.y - 54"
+          [attr.x2]="geom.x"
+          [attr.y2]="geom.y - 42"
+          stroke="#64748b"
+          stroke-width="1.5"
+        />
+        <line
+          [attr.x1]="geom.x + geom.w"
+          [attr.y1]="geom.y - 54"
+          [attr.x2]="geom.x + geom.w"
+          [attr.y2]="geom.y - 42"
+          stroke="#64748b"
+          stroke-width="1.5"
+        />
 
-        <g [attr.transform]="'translate(' + (geom.x + geom.w / 2) + ', 28)'">
-          <rect x="-85" y="-13" width="170" height="26" rx="5" fill="#09121d" stroke="#334155" stroke-width="1"/>
-          <text x="0" y="4" text-anchor="middle" class="mono-cota">&harr; ANCHO: {{ anchoM }} METROS</text>
+        <g [attr.transform]="'translate(' + (geom.x + geom.w / 2) + ',' + (geom.y - 48) + ')'">
+          <rect
+            x="-85"
+            y="-13"
+            width="170"
+            height="26"
+            rx="5"
+            fill="#09121d"
+            stroke="#334155"
+            stroke-width="1"
+          />
+          <text x="0" y="4" text-anchor="middle" class="mono-cota">
+            &harr; {{ anchoM | number: '1.0-2' }} m de ancho
+          </text>
         </g>
       </g>
 
       <!-- 3. TERRENO BASE -->
-      <rect 
-        [attr.x]="geom.x" 
-        [attr.y]="geom.y + 8" 
-        [attr.width]="geom.w" 
-        [attr.height]="geom.h" 
-        rx="14" 
+      <rect
+        [attr.x]="geom.x"
+        [attr.y]="geom.y + 8"
+        [attr.width]="geom.w"
+        [attr.height]="geom.h"
+        rx="2"
         fill="rgba(0,0,0,0.75)"
         filter="url(#shadow-terraplen-pro)"
         pointer-events="none"
       />
 
-      <rect 
-        [attr.x]="geom.x" 
-        [attr.y]="geom.y" 
-        [attr.width]="geom.w" 
-        [attr.height]="geom.h" 
-        rx="14" 
+      <rect
+        [attr.x]="geom.x"
+        [attr.y]="geom.y"
+        [attr.width]="geom.w"
+        [attr.height]="geom.h"
+        rx="2"
         [attr.fill]="cultivo.colorSuelo"
         class="terraplen-body"
       />
 
-      <rect [attr.x]="geom.x" [attr.y]="geom.y" [attr.width]="geom.w" [attr.height]="geom.h" rx="14" fill="url(#relief-gradient)" pointer-events="none"/>
-      <rect [attr.x]="geom.x" [attr.y]="geom.y" [attr.width]="geom.w" [attr.height]="geom.h" rx="14" fill="url(#crop-texture-pro)" pointer-events="none"/>
-
-      <!-- Vértices -->
-      <g class="vertices-cartograficos" pointer-events="none">
-        <text [attr.x]="geom.x + 10" [attr.y]="geom.y + 16">Esquina 1 [0,0]</text>
-        <text [attr.x]="geom.x + geom.w - 115" [attr.y]="geom.y + 16">Esquina 2 +{{ anchoM }}m</text>
-        <text [attr.x]="geom.x + 10" [attr.y]="geom.y + geom.h - 10">Esquina 3 +{{ largoM }}m</text>
-        <text [attr.x]="geom.x + geom.w - 115" [attr.y]="geom.y + geom.h - 10">Límite Predio</text>
-      </g>
+      <rect
+        [attr.x]="geom.x"
+        [attr.y]="geom.y"
+        [attr.width]="geom.w"
+        [attr.height]="geom.h"
+        rx="2"
+        fill="url(#relief-gradient)"
+        pointer-events="none"
+      />
+      <rect
+        [attr.x]="geom.x"
+        [attr.y]="geom.y"
+        [attr.width]="geom.w"
+        [attr.height]="geom.h"
+        rx="2"
+        fill="url(#crop-texture-pro)"
+        pointer-events="none"
+      />
 
       <!-- 4. CURVAS DE NIVEL -->
-      <g class="curvas-nivel-group" pointer-events="none">
-        <path [attr.d]="curvaNivel(0.28)" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="5,4"/>
-        <text [attr.x]="geom.x + 20" [attr.y]="geom.y + geom.h * 0.28 - 5" class="topo-cota-txt">Altura +102.5 m</text>
+      <g
+        *ngIf="mostrarRelieve && geom.w >= 95 && geom.h >= 95"
+        class="curvas-nivel-group"
+        pointer-events="none"
+      >
+        <path
+          [attr.d]="curvaNivel(0.28)"
+          fill="none"
+          stroke="rgba(255,255,255,0.22)"
+          stroke-width="1.2"
+          stroke-dasharray="5,4"
+        />
 
-        <path [attr.d]="curvaNivel(0.58)" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="5,4"/>
-        <text [attr.x]="geom.x + 20" [attr.y]="geom.y + geom.h * 0.58 - 5" class="topo-cota-txt">Altura +101.8 m</text>
+        <path
+          [attr.d]="curvaNivel(0.58)"
+          fill="none"
+          stroke="rgba(255,255,255,0.22)"
+          stroke-width="1.2"
+          stroke-dasharray="5,4"
+        />
 
-        <path [attr.d]="curvaNivel(0.85)" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="5,4"/>
-        <text [attr.x]="geom.x + 20" [attr.y]="geom.y + geom.h * 0.85 - 5" class="topo-cota-txt">Altura +101.0 m</text>
+        <path
+          [attr.d]="curvaNivel(0.85)"
+          fill="none"
+          stroke="rgba(255,255,255,0.22)"
+          stroke-width="1.2"
+          stroke-dasharray="5,4"
+        />
       </g>
 
       <!-- 5. SUBDIVISIÓN POR CUARTELES -->
-      <g class="cuarteles-group" pointer-events="none">
+      <g *ngIf="mostrarCuarteles" class="cuarteles-group" pointer-events="none">
         <ng-container *ngFor="let l of lineasDivision">
-          <line 
-            [attr.x1]="l.x1" [attr.y1]="l.y1" 
-            [attr.x2]="l.x2" [attr.y2]="l.y2" 
-            stroke="rgba(255, 255, 255, 0.65)" 
-            stroke-width="1.8" 
+          <line
+            [attr.x1]="l.x1"
+            [attr.y1]="l.y1"
+            [attr.x2]="l.x2"
+            [attr.y2]="l.y2"
+            stroke="rgba(255, 255, 255, 0.65)"
+            stroke-width="1.8"
             stroke-dasharray="6, 5"
           />
         </ng-container>
 
         <ng-container *ngFor="let c of sectoresCuarteles">
-          <g [attr.transform]="'translate(' + c.posX + ',' + c.posY + ')'">
-            <rect x="-70" y="-20" width="140" height="40" rx="8" fill="rgba(8, 14, 20, 0.88)" stroke="rgba(255,255,255,0.2)"/>
+          <g
+            *ngIf="mostrarRotulosCuartel"
+            [attr.transform]="'translate(' + c.posX + ',' + c.posY + ')'"
+          >
+            <rect
+              [attr.x]="-anchoRotuloCuartel / 2"
+              y="-20"
+              [attr.width]="anchoRotuloCuartel"
+              height="40"
+              rx="8"
+              fill="rgba(8, 14, 20, 0.88)"
+              stroke="rgba(255,255,255,0.2)"
+            />
             <text x="0" y="-3" text-anchor="middle" class="cuartel-title">{{ c.nombre }}</text>
-            <text x="0" y="12" text-anchor="middle" class="cuartel-sub">{{ c.superficieHa }} Ha &bull; {{ c.estado }}</text>
+            <text x="0" y="12" text-anchor="middle" class="cuartel-sub">
+              {{ c.superficieHa | number }} ha
+            </text>
           </g>
         </ng-container>
       </g>
 
       <!-- 6. CANAL MATRIZ -->
-      <g class="canal-matriz-group" 
-         (mousedown)="iniciarArrastreCanalMatriz($event)"
-         title="Acequia Principal: Haz clic y arrastra para mover su posición en el terreno">
-        
+      <g
+        class="canal-matriz-group"
+        (pointerdown)="iniciarArrastreCanalMatriz($event)"
+        title="Acequia Principal: Haz clic y arrastra para mover su posición en el terreno"
+      >
         <ng-container *ngIf="ubicacionCanal === 'norte' || ubicacionCanal === 'sur'">
-          <rect 
-            [attr.x]="geom.x - 25" 
-            [attr.y]="canalMatrizPosCalculada" 
-            [attr.width]="geom.w + 50" 
-            height="28" 
-            rx="6" 
+          <rect
+            [attr.x]="geom.x - 25"
+            [attr.y]="canalMatrizPosCalculada"
+            [attr.width]="geom.w + 50"
+            height="28"
+            rx="6"
             fill="url(#stream-matriz-grad)"
             class="canal-matriz-mesh"
           />
-          <text 
-            [attr.x]="geom.x + (geom.w / 2)" 
-            [attr.y]="canalMatrizPosCalculada + 18" 
-            text-anchor="middle" 
-            class="canal-matriz-text" 
-            pointer-events="none">
-            &rarr; ACEQUIA PRINCIPAL &bull; {{ caudalLps }} L/s &rarr;
+          <text
+            [attr.x]="geom.x + geom.w / 2"
+            [attr.y]="canalMatrizPosCalculada + 18"
+            text-anchor="middle"
+            class="canal-matriz-text"
+            pointer-events="none"
+          >
+            ACEQUIA PRINCIPAL
           </text>
         </ng-container>
 
         <ng-container *ngIf="ubicacionCanal === 'oeste' || ubicacionCanal === 'este'">
-          <rect 
-            [attr.x]="canalMatrizPosCalculada" 
-            [attr.y]="geom.y - 25" 
-            width="28" 
-            [attr.height]="geom.h + 50" 
-            rx="6" 
+          <rect
+            [attr.x]="canalMatrizPosCalculada"
+            [attr.y]="geom.y - 25"
+            width="28"
+            [attr.height]="geom.h + 50"
+            rx="6"
             fill="url(#stream-matriz-vert)"
             class="canal-matriz-mesh"
           />
-          <g [attr.transform]="'translate(' + (canalMatrizPosCalculada + 18) + ',' + (geom.y + (geom.h / 2)) + ') rotate(-90)'" pointer-events="none">
+          <g
+            [attr.transform]="
+              'translate(' +
+              (canalMatrizPosCalculada + 18) +
+              ',' +
+              (geom.y + geom.h / 2) +
+              ') rotate(-90)'
+            "
+            pointer-events="none"
+          >
             <text x="0" y="0" text-anchor="middle" class="canal-matriz-text">
-              &rarr; ACEQUIA PRINCIPAL &bull; {{ caudalLps }} L/s &rarr;
+              ACEQUIA PRINCIPAL
             </text>
           </g>
         </ng-container>
@@ -192,162 +428,430 @@
       <!-- 7. CANALETAS SECUNDARIAS -->
       <g class="regaderas-group">
         <ng-container *ngFor="let can of canaletas; let idx = index; trackBy: trackByCanaleta">
-          
           <g *ngIf="orientacionRegaderas === 'vertical'">
-            <line 
-              [attr.x1]="can.posicion" [attr.y1]="geom.y" 
-              [attr.x2]="can.posicion" [attr.y2]="geom.y + geom.h" 
-              stroke="#040910" stroke-width="7" pointer-events="none"
-            />
-            
-            <line 
-              [attr.x1]="can.posicion" [attr.y1]="geom.y" 
-              [attr.x2]="can.posicion" [attr.y2]="geom.y + geom.h - 14" 
-              class="water-stream-flow"
-              [class.closed]="can.abierta === false"
-              marker-end="url(#stream-arrow)"
+            <line
+              [attr.x1]="coordenadaCanaleta(can)"
+              [attr.y1]="geom.y"
+              [attr.x2]="coordenadaCanaleta(can)"
+              [attr.y2]="geom.y + geom.h"
+              stroke="#040910"
+              stroke-width="7"
               pointer-events="none"
             />
 
-            <line 
-              [attr.x1]="can.posicion" [attr.y1]="geom.y" 
-              [attr.x2]="can.posicion" [attr.y2]="geom.y + geom.h" 
-              stroke="transparent" 
+            <line
+              [attr.x1]="coordenadaCanaleta(can)"
+              [attr.y1]="entradaCanaleta"
+              [attr.x2]="coordenadaCanaleta(can)"
+              [attr.y2]="salidaCanaleta"
+              class="water-stream-flow"
+              [class.closed]="can.abierta === false"
+              [attr.marker-end]="
+                can.abierta === false || !canaletasConectadasEnCroquis ? null : 'url(#stream-arrow)'
+              "
+              pointer-events="none"
+            />
+
+            <line
+              [attr.x1]="coordenadaCanaleta(can)"
+              [attr.y1]="geom.y"
+              [attr.x2]="coordenadaCanaleta(can)"
+              [attr.y2]="geom.y + geom.h"
+              stroke="transparent"
               stroke-width="36"
               class="hitbox-drag-v"
               title="Arrastra hacia los lados para reubicar esta canaleta"
-              (mousedown)="iniciarArrastreCanaleta(idx, $event)"
+              (pointerdown)="iniciarArrastreCanaleta(idx, $event)"
             />
 
             <!-- Compuerta -->
-            <g class="compuerta-wrapper" [attr.transform]="'translate(' + can.posicion + ',' + (geom.y + 4) + ')'">
-              <rect x="-10" y="-4" width="20" height="8" rx="2" fill="#0b1320" stroke="#475569" stroke-width="1"/>
-              <circle 
-                cy="0" 
-                r="7.5" 
-                [attr.fill]="can.abierta !== false ? '#10b981' : '#ef4444'"
-                stroke="#ffffff" 
-                stroke-width="2" 
-                class="compuerta-handle"
-                [attr.title]="can.abierta !== false ? 'Paso ABIERTO: Haz clic para cortar el agua' : 'Paso CERRADO: Haz clic para dejar pasar el agua'"
-                (click)="toggleCompuerta(idx, $event)"
+            <g
+              class="compuerta-wrapper"
+              [class.seleccionada]="canaletaSeleccionadaId === can.id"
+              [attr.transform]="
+                'translate(' + coordenadaCanaleta(can) + ',' + entradaCanaleta + ')'
+              "
+            >
+              <rect
+                x="-10"
+                y="-4"
+                width="20"
+                height="8"
+                rx="2"
+                fill="#0b1320"
+                stroke="#475569"
+                stroke-width="1"
               />
+              <circle
+                cy="0"
+                r="7.5"
+                [attr.fill]="can.abierta !== false ? '#10b981' : '#ef4444'"
+                stroke="#ffffff"
+                stroke-width="2"
+                class="compuerta-handle"
+                [attr.title]="
+                  can.abierta !== false
+                    ? 'Paso ABIERTO: Haz clic para cortar el agua'
+                    : 'Paso CERRADO: Haz clic para dejar pasar el agua'
+                "
+                (click)="!modoMedicion && toggleCompuerta(idx, $event)"
+              />
+              <text
+                x="0"
+                y="-14"
+                text-anchor="middle"
+                class="gate-label"
+                *ngIf="mostrarNumerosCanaletas || canaletaSeleccionadaId === can.id"
+                pointer-events="none"
+              >
+                {{ idx + 1 }}
+              </text>
             </g>
 
             <!-- Botón Eliminar -->
-            <g class="btn-del-group" [attr.transform]="'translate(' + can.posicion + ',' + (geom.y + geom.h + 16) + ')'">
-              <circle r="8.5" class="btn-del-bg" (click)="onEliminarCanaleta(idx, $event)" title="Quitar esta canaleta"/>
+            <g
+              class="btn-del-group"
+              [attr.transform]="
+                'translate(' + coordenadaCanaleta(can) + ',' + (geom.y + geom.h + 16) + ')'
+              "
+            >
+              <circle
+                r="8.5"
+                class="btn-del-bg"
+                (click)="!modoMedicion && onEliminarCanaleta(idx, $event)"
+                title="Quitar esta canaleta"
+              />
               <text y="3.5" text-anchor="middle" class="txt-x" pointer-events="none">&times;</text>
             </g>
           </g>
 
           <g *ngIf="orientacionRegaderas === 'horizontal'">
-            <line 
-              [attr.x1]="geom.x" [attr.y1]="can.posicion" 
-              [attr.x2]="geom.x + geom.w" [attr.y2]="can.posicion" 
-              stroke="#040910" stroke-width="7" pointer-events="none"
+            <line
+              [attr.x1]="geom.x"
+              [attr.y1]="coordenadaCanaleta(can)"
+              [attr.x2]="geom.x + geom.w"
+              [attr.y2]="coordenadaCanaleta(can)"
+              stroke="#040910"
+              stroke-width="7"
+              pointer-events="none"
             />
-            <line 
-              [attr.x1]="geom.x" [attr.y1]="can.posicion" 
-              [attr.x2]="geom.x + geom.w - 14" [attr.y2]="can.posicion" 
+            <line
+              [attr.x1]="entradaCanaleta"
+              [attr.y1]="coordenadaCanaleta(can)"
+              [attr.x2]="salidaCanaleta"
+              [attr.y2]="coordenadaCanaleta(can)"
               class="water-stream-flow"
               [class.closed]="can.abierta === false"
-              marker-end="url(#stream-arrow)"
+              [attr.marker-end]="
+                can.abierta === false || !canaletasConectadasEnCroquis ? null : 'url(#stream-arrow)'
+              "
               pointer-events="none"
             />
 
-            <line 
-              [attr.x1]="geom.x" [attr.y1]="can.posicion" 
-              [attr.x2]="geom.x + geom.w" [attr.y2]="can.posicion" 
-              stroke="transparent" 
+            <line
+              [attr.x1]="geom.x"
+              [attr.y1]="coordenadaCanaleta(can)"
+              [attr.x2]="geom.x + geom.w"
+              [attr.y2]="coordenadaCanaleta(can)"
+              stroke="transparent"
               stroke-width="36"
               class="hitbox-drag-h"
               title="Arrastra arriba o abajo para reubicar esta canaleta"
-              (mousedown)="iniciarArrastreCanaleta(idx, $event)"
+              (pointerdown)="iniciarArrastreCanaleta(idx, $event)"
             />
 
-            <g class="compuerta-wrapper" [attr.transform]="'translate(' + (geom.x + 4) + ',' + can.posicion + ')'">
-              <rect x="-4" y="-10" width="8" height="20" rx="2" fill="#0b1320" stroke="#475569" stroke-width="1"/>
-              <circle 
-                cx="0" 
-                r="7.5" 
-                [attr.fill]="can.abierta !== false ? '#10b981' : '#ef4444'"
-                stroke="#ffffff" 
-                stroke-width="2" 
-                class="compuerta-handle"
-                [attr.title]="can.abierta !== false ? 'Paso ABIERTO: Haz clic para cortar el agua' : 'Paso CERRADO: Haz clic para dejar pasar el agua'"
-                (click)="toggleCompuerta(idx, $event)"
+            <g
+              class="compuerta-wrapper"
+              [class.seleccionada]="canaletaSeleccionadaId === can.id"
+              [attr.transform]="
+                'translate(' + entradaCanaleta + ',' + coordenadaCanaleta(can) + ')'
+              "
+            >
+              <rect
+                x="-4"
+                y="-10"
+                width="8"
+                height="20"
+                rx="2"
+                fill="#0b1320"
+                stroke="#475569"
+                stroke-width="1"
               />
+              <circle
+                cx="0"
+                r="7.5"
+                [attr.fill]="can.abierta !== false ? '#10b981' : '#ef4444'"
+                stroke="#ffffff"
+                stroke-width="2"
+                class="compuerta-handle"
+                [attr.title]="
+                  can.abierta !== false
+                    ? 'Paso ABIERTO: Haz clic para cortar el agua'
+                    : 'Paso CERRADO: Haz clic para dejar pasar el agua'
+                "
+                (click)="!modoMedicion && toggleCompuerta(idx, $event)"
+              />
+              <text
+                x="0"
+                y="-14"
+                text-anchor="middle"
+                class="gate-label"
+                *ngIf="mostrarNumerosCanaletas || canaletaSeleccionadaId === can.id"
+                pointer-events="none"
+              >
+                {{ idx + 1 }}
+              </text>
             </g>
 
-            <g class="btn-del-group" [attr.transform]="'translate(' + (geom.x + geom.w + 16) + ',' + can.posicion + ')'">
-              <circle r="8.5" class="btn-del-bg" (click)="onEliminarCanaleta(idx, $event)" title="Quitar esta canaleta"/>
+            <g
+              class="btn-del-group"
+              [attr.transform]="
+                'translate(' + (geom.x + geom.w + 16) + ',' + coordenadaCanaleta(can) + ')'
+              "
+            >
+              <circle
+                r="8.5"
+                class="btn-del-bg"
+                (click)="!modoMedicion && onEliminarCanaleta(idx, $event)"
+                title="Quitar esta canaleta"
+              />
               <text y="3.5" text-anchor="middle" class="txt-x" pointer-events="none">&times;</text>
             </g>
           </g>
-
         </ng-container>
       </g>
 
       <!-- 8. COTA DE LARGO -->
       <g class="layer-cota" pointer-events="none">
-        <line [attr.x1]="geom.x + geom.w + 24" [attr.y1]="geom.y" [attr.x2]="geom.x + geom.w + 24" [attr.y2]="geom.y + geom.h" stroke="#334155" stroke-width="1.2" stroke-dasharray="4,4"/>
-        <line [attr.x1]="geom.x + geom.w + 17" [attr.y1]="geom.y" [attr.x2]="geom.x + geom.w + 31" [attr.y2]="geom.y" stroke="#64748b" stroke-width="1.5"/>
-        <line [attr.x1]="geom.x + geom.w + 17" [attr.y1]="geom.y + geom.h" [attr.x2]="geom.x + geom.w + 31" [attr.y2]="geom.y + geom.h" stroke="#64748b" stroke-width="1.5"/>
+        <line
+          [attr.x1]="geom.x + geom.w + 24"
+          [attr.y1]="geom.y"
+          [attr.x2]="geom.x + geom.w + 24"
+          [attr.y2]="geom.y + geom.h"
+          stroke="#334155"
+          stroke-width="1.2"
+          stroke-dasharray="4,4"
+        />
+        <line
+          [attr.x1]="geom.x + geom.w + 17"
+          [attr.y1]="geom.y"
+          [attr.x2]="geom.x + geom.w + 31"
+          [attr.y2]="geom.y"
+          stroke="#64748b"
+          stroke-width="1.5"
+        />
+        <line
+          [attr.x1]="geom.x + geom.w + 17"
+          [attr.y1]="geom.y + geom.h"
+          [attr.x2]="geom.x + geom.w + 31"
+          [attr.y2]="geom.y + geom.h"
+          stroke="#64748b"
+          stroke-width="1.5"
+        />
 
-        <g [attr.transform]="'translate(' + (geom.x + geom.w + 34) + ',' + (geom.y + (geom.h / 2)) + ') rotate(90)'">
-          <rect x="-75" y="-13" width="150" height="26" rx="5" fill="#09121d" stroke="#334155" stroke-width="1"/>
-          <text x="0" y="4" text-anchor="middle" class="mono-cota">&harr; LARGO: {{ largoM }} M</text>
+        <g
+          [attr.transform]="
+            'translate(' + (geom.x + geom.w + 34) + ',' + (geom.y + geom.h / 2) + ') rotate(90)'
+          "
+        >
+          <rect
+            x="-75"
+            y="-13"
+            width="150"
+            height="26"
+            rx="5"
+            fill="#09121d"
+            stroke="#334155"
+            stroke-width="1"
+          />
+          <text x="0" y="4" text-anchor="middle" class="mono-cota">
+            &harr; {{ largoM | number: '1.0-2' }} m de largo
+          </text>
         </g>
-      </g>
-
-      <!-- 9. BADGE DE PENDIENTE -->
-      <g [attr.transform]="'translate(' + (geom.x + geom.w - 135) + ',' + (geom.y + 14) + ')'" pointer-events="none">
-        <rect width="122" height="26" rx="5" fill="rgba(6, 12, 20, 0.92)" stroke="rgba(255,255,255,0.22)"/>
-        <text x="61" y="17" text-anchor="middle" [attr.fill]="pendientePorc >= 0.05 ? '#38bdf8' : '#f87171'" class="mono-slope">
-          &searr; Bajada: {{ pendientePorc }}%
-        </text>
       </g>
 
       <!-- 10. TIRADORES DE ESCALA FIJOS AL BORDE EXTERIOR -->
       <!-- Tirador Derecho (Ancho) -->
-      <g [attr.transform]="'translate(' + (geom.x + geom.w) + ',' + (geom.y + (geom.h / 2)) + ')'"
-         class="cad-handle ew-resize"
-         (mousedown)="iniciarArrastreTerreno('terreno-width', $event)"
-         title="Estirar Ancho: Arrastra a los lados para cambiar los metros de ancho">
+      <g
+        [attr.transform]="'translate(' + (geom.x + geom.w) + ',' + (geom.y + geom.h / 2) + ')'"
+        class="cad-handle ew-resize"
+        (pointerdown)="iniciarArrastreTerreno('terreno-width', $event)"
+        title="Estirar Ancho: Arrastra a los lados para cambiar los metros de ancho"
+      >
         <rect x="0" y="-30" width="24" height="60" fill="transparent" />
-        <rect x="2" y="-18" width="6" height="36" rx="3" fill="#38bdf8" stroke="#09121d" stroke-width="1.5" />
+        <rect
+          x="2"
+          y="-18"
+          width="6"
+          height="36"
+          rx="3"
+          fill="#38bdf8"
+          stroke="#09121d"
+          stroke-width="1.5"
+        />
         <line x1="5" y1="-8" x2="5" y2="8" stroke="#ffffff" stroke-width="1.5" />
       </g>
 
       <!-- Tirador Inferior (Largo) -->
-      <g [attr.transform]="'translate(' + (geom.x + (geom.w / 2)) + ',' + (geom.y + geom.h) + ')'"
-         class="cad-handle ns-resize"
-         (mousedown)="iniciarArrastreTerreno('terreno-height', $event)"
-         title="Estirar Largo: Arrastra arriba o abajo para cambiar los metros de largo">
+      <g
+        [attr.transform]="'translate(' + (geom.x + geom.w / 2) + ',' + (geom.y + geom.h) + ')'"
+        class="cad-handle ns-resize"
+        (pointerdown)="iniciarArrastreTerreno('terreno-height', $event)"
+        title="Estirar Largo: Arrastra arriba o abajo para cambiar los metros de largo"
+      >
         <rect x="-30" y="0" width="60" height="24" fill="transparent" />
-        <rect x="-18" y="2" width="36" height="6" rx="3" fill="#38bdf8" stroke="#09121d" stroke-width="1.5" />
+        <rect
+          x="-18"
+          y="2"
+          width="36"
+          height="6"
+          rx="3"
+          fill="#38bdf8"
+          stroke="#09121d"
+          stroke-width="1.5"
+        />
         <line x1="-8" y1="5" x2="8" y2="5" stroke="#ffffff" stroke-width="1.5" />
       </g>
 
       <!-- Tirador Esquina (Diagonal) -->
-      <g [attr.transform]="'translate(' + (geom.x + geom.w) + ',' + (geom.y + geom.h) + ')'"
-         class="cad-handle corner-resize"
-         (mousedown)="iniciarArrastreTerreno('terreno-corner', $event)"
-         title="Estirar Todo: Arrastra en diagonal para cambiar ancho y largo a la vez">
+      <g
+        [attr.transform]="'translate(' + (geom.x + geom.w) + ',' + (geom.y + geom.h) + ')'"
+        class="cad-handle corner-resize"
+        (pointerdown)="iniciarArrastreTerreno('terreno-corner', $event)"
+        title="Estirar Todo: Arrastra en diagonal para cambiar ancho y largo a la vez"
+      >
         <circle cx="0" cy="0" r="18" fill="transparent" />
         <circle cx="0" cy="0" r="7.5" fill="#f59e0b" stroke="#09121d" stroke-width="2" />
         <circle cx="0" cy="0" r="2.5" fill="#ffffff" />
       </g>
+      <g
+        class="regla-escala"
+        [attr.transform]="'translate(' + reglaEscala.x + ',' + reglaEscala.y + ')'"
+        pointer-events="none"
+      >
+        <line x1="0" y1="0" [attr.x2]="reglaEscala.longitud" y2="0" />
+        <line x1="0" y1="-5" x2="0" y2="5" />
+        <line [attr.x1]="reglaEscala.longitud" y1="-5" [attr.x2]="reglaEscala.longitud" y2="5" />
+        <text [attr.x]="reglaEscala.longitud / 2" y="-10" text-anchor="middle">
+          {{ reglaEscala.metros | number }} m
+        </text>
+      </g>
+      <g *ngIf="modoMedicion">
+        <rect
+          class="zona-medicion"
+          [attr.x]="geom.x"
+          [attr.y]="geom.y"
+          [attr.width]="geom.w"
+          [attr.height]="geom.h"
+          (click)="marcarPunto($event)"
+        />
+        @if (puntoA; as inicio) {
+          @let a = puntoSobrePlano(inicio);
+          @if (puntoB; as fin) {
+            @let b = puntoSobrePlano(fin);
+            <line
+              class="trazo-medicion"
+              [attr.x1]="a.x"
+              [attr.y1]="a.y"
+              [attr.x2]="b.x"
+              [attr.y2]="b.y"
+              pointer-events="none"
+            />
+            <circle
+              class="punto-medicion"
+              [attr.cx]="b.x"
+              [attr.cy]="b.y"
+              r="6"
+              pointer-events="none"
+            />
+          }
+          <circle
+            class="punto-medicion"
+            [attr.cx]="a.x"
+            [attr.cy]="a.y"
+            r="6"
+            pointer-events="none"
+          />
+        }
+      </g>
     </svg>
 
-    <!-- BARRA INFERIOR DE GUÍA RÁPIDA DE USO -->
     <div class="cad-quick-guide">
-      <span class="guide-title">💡 <strong>Cómo usar el mapa:</strong></span>
-      <span>🖱️ <strong>Barras Celestes:</strong> Arrastra los bordes derecho o inferior para estirar los metros del terreno.</span>
-      <span>🟢/🔴 <strong>Compuertas:</strong> Haz clic en los círculos para abrir o cortar el agua de cada canaleta.</span>
-      <span>↔️ <strong>Canaletas:</strong> Arrastra las líneas de agua para acomodarlas en el sector.</span>
-      <span>🌊 <strong>Acequia Principal:</strong> Arrastra la barra celeste gruesa para mover por dónde entra el agua.</span>
+      <span>Usa los campos de ancho y largo para ingresar medidas exactas.</span>
+      <span *ngIf="!canaletasConectadasEnCroquis && canaletas.length">
+        Para dibujar una conexión directa, orienta las canaletas perpendicularmente a la acequia.
+      </span>
     </div>
   </div>
-</div>
+  <section class="canaletas-panel" aria-labelledby="canaletas-heading">
+    <h4 id="canaletas-heading">Control de compuertas</h4>
+    <p *ngIf="!canaletas.length">
+      Agrega una canaleta desde «Canal y Compuertas» para controlarla aquí.
+    </p>
+    <ul *ngIf="canaletas.length">
+      <li
+        *ngFor="let canaleta of canaletas; let i = index; trackBy: trackByCanaleta"
+        [class.activa]="canaletaSeleccionadaId === canaleta.id"
+      >
+        <div class="canaleta-identidad">
+          <button
+            type="button"
+            class="canaleta-numero"
+            [attr.aria-label]="'Resaltar canaleta ' + (i + 1)"
+            [attr.aria-pressed]="canaletaSeleccionadaId === canaleta.id"
+            (click)="canaletaSeleccionadaId = canaleta.id"
+          >
+            {{ i + 1 }}
+          </button>
+          <div>
+            <strong>Canaleta {{ i + 1 }}</strong
+            ><small class="canaleta-distancia"
+              >{{ distanciaCanaleta(canaleta) | number: '1.0-2' }} m desde
+              {{
+                orientacionRegaderas === 'vertical' ? 'el borde izquierdo' : 'el borde superior'
+              }}</small
+            >
+            <span class="canaleta-estado" [class.cerrada]="canaleta.abierta === false">{{
+              canaleta.abierta === false ? 'Cerrada' : 'Abierta'
+            }}</span>
+          </div>
+        </div>
+        <div class="canaleta-acciones">
+          <button
+            type="button"
+            [attr.aria-label]="
+              'Mover canaleta ' +
+              (i + 1) +
+              (orientacionRegaderas === 'vertical' ? ' a la izquierda' : ' hacia arriba')
+            "
+            (click)="moverCanaleta(i, -1)"
+          >
+            {{ orientacionRegaderas === 'vertical' ? '←' : '↑' }}
+          </button>
+          <button
+            type="button"
+            [attr.aria-label]="
+              'Mover canaleta ' +
+              (i + 1) +
+              (orientacionRegaderas === 'vertical' ? ' a la derecha' : ' hacia abajo')
+            "
+            (click)="moverCanaleta(i, 1)"
+          >
+            {{ orientacionRegaderas === 'vertical' ? '→' : '↓' }}
+          </button>
+          <button
+            type="button"
+            class="canaleta-toggle"
+            [attr.aria-label]="
+              (canaleta.abierta === false ? 'Abrir' : 'Cerrar') + ' compuerta ' + (i + 1)
+            "
+            (click)="toggleCompuerta(i)"
+          >
+            <app-dashboard-icon nombre="caudal" />
+            {{ canaleta.abierta === false ? 'Abrir' : 'Cerrar' }}
+          </button>
+        </div>
+      </li>
+    </ul>
+  </section>
+</section>

@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { UbicacionCanal } from '../../models/dashboard.models';
+import { MATERIALES_CANAL, UbicacionCanal } from '../../models/dashboard.models';
 import { CATALOGO_CULTIVOS_CHILE, CultivoExtendido } from '../../data/cultivos.data';
 import { InfoTooltipComponent } from '../../../../components/info-tooltip/info-tooltip.component';
 
@@ -33,13 +33,20 @@ export class InspectorPanelComponent {
   @Output() guardarTurno = new EventEmitter<void>();
 
   tabActiva: 'agronomico' | 'hidraulica' = 'agronomico';
-  catalogos = CATALOGO_CULTIVOS_CHILE;
+  readonly catalogos = CATALOGO_CULTIVOS_CHILE;
+  readonly gruposCultivos = this.agruparCultivos();
+  readonly materialesCanal = MATERIALES_CANAL;
+
+  get dimensionesValidas(): boolean {
+    return Number.isFinite(this.anchoM) && this.anchoM >= 1 && this.anchoM <= 1500 &&
+      Number.isFinite(this.largoM) && this.largoM >= 1 && this.largoM <= 2500;
+  }
 
   get cultivoSeleccionado(): CultivoExtendido {
     return this.catalogos[this.cultivoKey] || this.catalogos['palto'] || Object.values(this.catalogos)[0];
   }
 
-  get gruposCultivos(): { subcategoria: string; items: { key: string; data: CultivoExtendido }[] }[] {
+  private agruparCultivos(): { subcategoria: string; items: { key: string; data: CultivoExtendido }[] }[] {
     const grupos: Record<string, { key: string; data: CultivoExtendido }[]> = {};
 
     Object.entries(this.catalogos).forEach(([key, data]) => {
@@ -95,6 +102,7 @@ export class InspectorPanelComponent {
   }
 
   onGuardarTurno(): void {
+    if (!this.dimensionesValidas) return;
     this.guardarTurno.emit();
   }
 }

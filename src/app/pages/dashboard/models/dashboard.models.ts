@@ -11,7 +11,7 @@ export interface CultivoConfig {
 export interface CanaletaSecundaria {
   id: number;
   nombre: string;
-  posicion: number;        // Coordenada en píxeles del eje dentro del plano
+  posicion: number;        // Fracción del eje del terreno, entre 0 y 1
   abierta: boolean;        // Estado de la compuerta
 }
 
@@ -25,3 +25,30 @@ export interface CuartelSector {
 
 export type OrientacionRed = 'vertical' | 'horizontal';
 export type UbicacionCanal = 'norte' | 'sur' | 'este' | 'oeste';
+
+export const MATERIALES_CANAL = [
+  { rugosidad: 0.015, etiqueta: 'Hormigón liso' },
+  { rugosidad: 0.02, etiqueta: 'Mampostería' },
+  { rugosidad: 0.025, etiqueta: 'Tierra limpia' },
+  { rugosidad: 0.035, etiqueta: 'Tierra con piedras o maleza' }
+] as const;
+
+export interface TurnoHistorial {
+  fechaCreacion?: string;
+  nombrePredio?: string;
+  cultivo?: string;
+  predio?: { nombre?: string; cultivo?: string };
+  calculosHidraulicos?: { caudalLitrosSeg?: number };
+  resultadosHidraulicos?: { caudalLitrosSeg?: number };
+  liquidacionTurno?: {
+    tiempoHoras: number;
+    tiempoMinutos: number;
+    volumenM3: number;
+    costoTotalCLP: number;
+  };
+  gestionTurno?: {
+    tiempoFormateado?: string;
+    volumenObjetivoM3?: number;
+    costoTotalCLP?: number;
+  };
+}

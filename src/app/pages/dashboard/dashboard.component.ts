@@ -1,10 +1,12 @@
-import { Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, Inject, PLATFORM_ID, effect, inject, untracked } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, Subscription } from 'rxjs';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Router } from '@angular/router';
-import { AuthService } from '../../services/auth.service';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService, PerfilUsuario } from '../../services/auth.service';
 import { CalculoService } from '../../services/calculo.service';
-import { TurnosService } from '../../services/turnos.service';
-import { CultivoConfig, CanaletaSecundaria, UbicacionCanal, OrientacionRed } from './models/dashboard.models';
+import { CultivoConfig, CanaletaSecundaria, UbicacionCanal, OrientacionRed, TurnoHistorial, MATERIALES_CANAL } from './models/dashboard.models';
 import { CATALOGO_CULTIVOS_CHILE } from './data/cultivos.data';
 
 import { CadCanvasComponent } from './components/cad-canvas/cad-canvas.component';
@@ -12,30 +14,90 @@ import { InspectorPanelComponent } from './components/inspector-panel/inspector-
 import { TurnosHistoryComponent } from './components/turnos-history/turnos-history.component';
 import { FormsModule } from '@angular/forms';
 import { InfoTooltipComponent } from '../../components/info-tooltip/info-tooltip.component';
-import { ClimaService, ZONAS_AGRICOLAS_CHILE } from '../../services/clima.service';
-import * as ExcelJS from 'exceljs';
+import { ClimaService } from '../../services/clima.service';
+import type * as ExcelJS from 'exceljs';
+import { horaAMinutos, minutosAHora, calcularPicoCaudal } from './data/agenda';
+import { DashboardModalDirective } from './components/dashboard-modal.directive';
+import { DashboardIconComponent } from './components/dashboard-icon.component';
+
+interface EscenarioRiego {
+  predio: string;
+  cultivo: string;
+  superficieHa: number;
+  tiranteCm: number;
+  tarifa: number;
+  ajusteClimatico: boolean;
+  caudal: number;
+  volumen: number;
+  duracion: number | null;
+  costo: number;
+}
+
+type SeccionDetalle = 'duracion' | 'caudal' | 'volumen' | 'costo' | 'diagnostico' | 'ahorro' | 'orden' | 'historial';
+
+const TITULOS_DETALLE: Record<SeccionDetalle, string> = {
+  duracion: 'Duración estimada',
+  caudal: 'Caudal efectivo',
+  volumen: 'Volumen objetivo',
+  costo: 'Costo estimado',
+  diagnostico: 'Diagnóstico hidráulico',
+  ahorro: 'Estimación de ahorro',
+  orden: 'Vista previa de la orden de riego',
+  historial: 'Detalle del turno guardado'
+};
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
+  providers: [ClimaService],
   imports: [
     CommonModule,
+    RouterOutlet, RouterLink, RouterLinkActive,
     CadCanvasComponent,
     InspectorPanelComponent,
     FormsModule,
     TurnosHistoryComponent,
-    InfoTooltipComponent
+    InfoTooltipComponent,
+    DashboardModalDirective,
+    DashboardIconComponent
   ],
   templateUrl: './dashboard.component.html',
-  styleUrls: ['./dashboard.component.scss']
+  styleUrls: ['./dashboard.component.scss', './dashboard-shell.scss', './dashboard-campo.scss']
 })
 export class DashboardComponent implements OnInit {
+  private readonly cdr = inject(ChangeDetectorRef);
+  escenarios: Partial<Record<'A' | 'B', EscenarioRiego>> = {};
+  errorEscenarios = '';
+  readonly metricasEscenario = [
+    { clave: 'caudal', etiqueta: 'Caudal efectivo', unidad: 'L/s' },
+    { clave: 'volumen', etiqueta: 'Volumen objetivo', unidad: 'm³' },
+    { clave: 'duracion', etiqueta: 'Duración', unidad: 'min' },
+    { clave: 'costo', etiqueta: 'Costo estimado', unidad: 'CLP' }
+  ] as const;
+  readonly titulosDetalle = TITULOS_DETALLE;
+  detalleActivo: SeccionDetalle | null = null;
+  turnoSeleccionado?: {
+    predio: string;
+    fecha?: string;
+    cultivo: string;
+    caudal?: number;
+    volumen?: number;
+    costo?: number;
+    duracion: string;
+  };
   sidebarColapsada: boolean = false;
   sidebarMovilAbierta: boolean = false;
 // Modo de interfaz: 'campo' (guiado 3 pasos) vs 'tecnico' (completo con CAD)
   modoInterfaz: 'campo' | 'tecnico' = 'tecnico';
   unidadSuperficieCampo: 'ha' | 'cuadras' = 'ha';
-  valorSuperficieCampo: number = 2.0;
+  valorSuperficieCampo: number | null = 2.0;
+  pasoCampo: 1 | 2 | 3 = 1;
+  readonly materialesCanal = MATERIALES_CANAL;
+  readonly cultivosCampo = ['palto', 'cerezo', 'uva_mesa', 'tomate', 'choclo', 'lechuga'];
+  canalCampo: { ancho: number | null; tirante: number | null; pendiente: number | null; rugosidad: number | null } = {
+    ancho: null, tirante: null, pendiente: null, rugosidad: null
+  };
+  errorCampo = '';
 
   // Reporte rápido de emergencias / fallas en canal (Manual CNR)
   mostrarModalIncidencia: boolean = false;
@@ -50,8 +112,7 @@ export class DashboardComponent implements OnInit {
     tipoEtiqueta: string;
     descripcion: string;
   }> = [];
-  usuario: any = {
-    _id: null,
+  usuario: PerfilUsuario = {
     nombre: 'Regante',
     correo: '',
     ocupacion: 'agricultor_particular'
@@ -65,22 +126,16 @@ export class DashboardComponent implements OnInit {
   superficieHa: number = 2.0;
   numCuarteles: number = 2;
 
-  // Clima Open-Meteo
-  zonasClima = ZONAS_AGRICOLAS_CHILE;
-  zonaClimaSeleccionada: string = 'buin';
-  cargandoClima: boolean = false;
-  climaActual: {
-    zona: string;
-    temp: number;
-    tempMax: number;
-    humedad: number;
-    lluvia48h: number;
-    et0Hoy: number;
-    factorAjusteSugerido: number;
-  } | null = null;
-
-  // Punto 2: Ajuste climático activo
-  ajusteClimaticoAplicado: boolean = false;
+  private readonly router = inject(Router);
+  readonly mostrarResumen = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this.router.isActive('/dashboard', {
+        paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored'
+      }))
+    ),
+    { initialValue: true }
+  );
 
   // Punto 3: Métricas de ahorro (Riego Tradicional 48% vs Flumen 85%)
   ahorroTurnoM3: number = 0;
@@ -90,6 +145,7 @@ export class DashboardComponent implements OnInit {
   // Punto 4: Agenda de Reparto y Detección de Conflictos de Canal
   mostrarModalAgenda: boolean = false;
   capacidadMaximaCanalLps: number = 350;
+  errorAgenda = '';
   nuevoBloqueAgenda = {
     predio: '',
     horaInicio: '08:00',
@@ -122,7 +178,7 @@ export class DashboardComponent implements OnInit {
   rugosidadManning: number = 0.015;
 
   // Estado del Canvas CAD
-  posicionCanalMatriz = 50;
+  posicionCanalMatriz = 0;
   canaletas: CanaletaSecundaria[] = [];
 
   // Resultados calculados
@@ -139,103 +195,79 @@ export class DashboardComponent implements OnInit {
   costoTotalCLP: number = 0;
 
   historial: any[] = [];
+  cargandoHistorial = false;
+  errorHistorial = '';
+  private consultaHistorial?: Subscription;
   guardando: boolean = false;
   mensajeAlerta: string = '';
 
   // Modal de configuración
   mostrarModalConfig: boolean = false;
-  usuarioEdit: any = {
+  errorConfig = '';
+  usuarioEdit = {
     nombre: '',
     correo: '',
     ocupacion: 'agricultor_particular',
-    asociacion: ''
+    asociacion: '',
+    tarifaM3CLP: 22 as number | null
   };
 
   constructor(
     private authService: AuthService,
     private calculoService: CalculoService,
-    private turnosService: TurnosService,
-    private climaService: ClimaService,
-    private router: Router,
+    readonly climaService: ClimaService,
+    private destroyRef: DestroyRef,
     @Inject(PLATFORM_ID) private platformId: Object
-  ) {}
+  ) {
+    effect(() => {
+      this.climaService.ajusteActivo();
+      this.climaService.datos();
+      untracked(() => this.recalcular());
+    });
+  }
 
   ngOnInit(): void {
     if (isPlatformBrowser(this.platformId)) {
-      const rawUser = localStorage.getItem('flumen_user');
-      if (rawUser) {
-        try {
-          this.usuario = JSON.parse(rawUser);
-          this.asignarEtiquetaOcupacion(this.usuario.ocupacion || this.usuario.cargo);
-        } catch (e) {
-          console.error(e);
-        }
+      const perfil = this.authService.obtenerPerfilLocal();
+      if (perfil) {
+        this.usuario = perfil;
+        this.asignarEtiquetaOcupacion(perfil.ocupacion);
       }
-      this.consultarClimaZona();
+      this.climaService.cargar();
+      this.cargarHistorial();
     }
 
     this.generarCanaletasPorDefecto();
     this.recalcular();
-    this.cargarHistorial();
   }
 
-  get zonasClimaAgrupadas(): { provincia: string; zonas: typeof ZONAS_AGRICOLAS_CHILE }[] {
-    const grupos: Record<string, typeof ZONAS_AGRICOLAS_CHILE> = {};
-    this.zonasClima.forEach(z => {
-      if (!grupos[z.provincia]) {
-        grupos[z.provincia] = [];
-      }
-      grupos[z.provincia].push(z);
-    });
-    return Object.entries(grupos).map(([provincia, zonas]) => ({
-      provincia,
-      zonas
-    }));
+  capturarEscenario(letra: 'A' | 'B'): void {
+    const { caudalLps, volumenObjetivoM3, tiempoTotalHoras, costoTotalCLP } = this;
+    if ([caudalLps, volumenObjetivoM3, tiempoTotalHoras, costoTotalCLP].some(
+      valor => !Number.isFinite(valor) || valor < 0
+    ) || !Number.isFinite(this.superficieHa) || this.superficieHa <= 0) {
+      this.errorEscenarios = 'Revisa la superficie y los parámetros antes de guardar el escenario.';
+      return;
+    }
+
+    this.escenarios[letra] = {
+      predio: this.nombrePredio || 'Sin nombre',
+      cultivo: this.cultivoActual.nombre,
+      superficieHa: this.superficieHa,
+      tiranteCm: this.tiranteCm,
+      tarifa: this.tarifaM3CLP,
+      ajusteClimatico: this.climaService.ajusteActivo(),
+      caudal: caudalLps,
+      volumen: volumenObjetivoM3,
+      duracion: tiempoTotalHoras === 0 && volumenObjetivoM3 > 0 ? null : Math.round(tiempoTotalHoras * 60),
+      costo: costoTotalCLP
+    };
+    this.errorEscenarios = '';
   }
 
-  consultarClimaZona(): void {
-    const zonaObj = this.zonasClima.find(z => z.id === this.zonaClimaSeleccionada) || this.zonasClima[0];
-    this.cargandoClima = true;
-
-    this.climaService.obtenerPronosticoAgricola(zonaObj.lat, zonaObj.lon).subscribe({
-      next: (res) => {
-        const lluviaHoy = res.daily?.precipitation_sum?.[0] || 0;
-        const lluviaManana = res.daily?.precipitation_sum?.[1] || 0;
-        const lluviaTotal48h = Number((lluviaHoy + lluviaManana).toFixed(1));
-        const et0Hoy = Number((res.daily?.et0_fao_evapotranspiration?.[0] || 0).toFixed(1));
-        const tempMax = Math.round(res.daily?.temperature_2m_max?.[0] || 0);
-
-        let factor = 1.0;
-        if (lluviaTotal48h >= 12) {
-          factor = 0; // Suspender riego por lluvia fuerte
-        } else if (lluviaTotal48h >= 5) {
-          factor = 0.6; // Reducir 40% por lluvia moderada
-        } else if (tempMax >= 33 || et0Hoy >= 6.0) {
-          factor = 1.15; // Aumentar 15% por ola de calor / alta evaporación
-        }
-
-        this.climaActual = {
-          zona: zonaObj.nombre,
-          temp: Math.round(res.current?.temperature_2m || 0),
-          tempMax,
-          humedad: Math.round(res.current?.relative_humidity_2m || 0),
-          lluvia48h: lluviaTotal48h,
-          et0Hoy,
-          factorAjusteSugerido: factor
-        };
-        this.cargandoClima = false;
-        this.recalcular();
-      },
-      error: (err) => {
-        console.warn('No se pudo obtener el pronóstico Open-Meteo:', err);
-        this.cargandoClima = false;
-      }
-    });
-  }
-
-  toggleAjusteClimatico(): void {
-    this.ajusteClimaticoAplicado = !this.ajusteClimaticoAplicado;
-    this.recalcular();
+  limpiarEscenarios(): void {
+    this.escenarios = {};
+    this.errorEscenarios = '';
   }
 
   get cultivoActual(): CultivoConfig {
@@ -248,10 +280,8 @@ export class DashboardComponent implements OnInit {
     if (this.numCuarteles <= 1 || this.tiempoTotalHoras <= 0) {
       return `${this.horasTurno}h ${this.minutosTurno}m total`;
     }
-    const hPorC = this.tiempoTotalHoras / this.numCuarteles;
-    const h = Math.floor(hPorC);
-    const m = Math.round((hPorC - h) * 60);
-    return `${h}h ${m < 10 ? '0' + m : m}m / sector`;
+    const minutos = Math.round(this.tiempoTotalHoras * 60 / this.numCuarteles);
+    return `${Math.floor(minutos / 60)}h ${String(minutos % 60).padStart(2, '0')}m / sector`;
   }
 
   get diagnosticoHidraulico(): {
@@ -280,7 +310,7 @@ export class DashboardComponent implements OnInit {
       };
     }
 
-    if (this.froude > 1.0) {
+    if (this.regimen === 'Supercrítico') {
       return {
         nivel: 'warning',
         titulo: `Flujo Rápido / Turbulento (Froude: ${this.froude})`,
@@ -300,8 +330,8 @@ export class DashboardComponent implements OnInit {
 
     return {
       nivel: 'ok',
-      titulo: `Flujo Estable y Seguro (${this.velocidadAgua} m/s)`,
-      mensaje: `Velocidad ideal sin riesgo de erosión ni desborde. Régimen ${this.regimen.toLowerCase()} controlado.`,
+      titulo: `Flujo estimado (${this.velocidadAgua} m/s)`,
+      mensaje: `Régimen ${this.regimen.toLowerCase()} según los parámetros ingresados.`,
       accionRecomendada: `Mantén abiertas ${abiertas} de ${this.canaletas.length} canaletas durante ${this.horasTurno}h ${this.minutosTurno}m.`
     };
   }
@@ -320,8 +350,6 @@ export class DashboardComponent implements OnInit {
     const cambioUbicacion = this.ubicacionCanal !== data.ubicacionCanal;
 
     this.nombrePredio = data.nombrePredio;
-    this.parcelaAnchoM = data.anchoM;
-    this.parcelaLargoM = data.largoM;
     this.cultivoKey = data.cultivoKey;
     this.ubicacionCanal = data.ubicacionCanal;
     this.anchoBase = data.anchoBase;
@@ -332,27 +360,20 @@ export class DashboardComponent implements OnInit {
     this.numCuarteles = data.numCuarteles;
 
     if (cambioUbicacion) {
-      if (this.ubicacionCanal === 'norte') {
-        this.posicionCanalMatriz = 50;
-      } else if (this.ubicacionCanal === 'sur') {
-        this.posicionCanalMatriz = 530;
-      } else if (this.ubicacionCanal === 'oeste') {
-        this.posicionCanalMatriz = 55;
-      } else if (this.ubicacionCanal === 'este') {
-        this.posicionCanalMatriz = 880;
-      }
+      this.posicionCanalMatriz = this.ubicacionCanal === 'norte' || this.ubicacionCanal === 'oeste' ? 0 : 1;
     }
 
-    const m2 = this.parcelaAnchoM * this.parcelaLargoM;
-    this.superficieHa = Number((m2 / 10000).toFixed(2));
-    this.recalcular();
+    this.onDimensionesChange({ ancho: data.anchoM, largo: data.largoM });
   }
 
   onDimensionesChange(event: { ancho: number; largo: number }): void {
-    this.parcelaAnchoM = event.ancho;
-    this.parcelaLargoM = event.largo;
-    const m2 = this.parcelaAnchoM * this.parcelaLargoM;
-    this.superficieHa = Number((m2 / 10000).toFixed(2));
+    if (Number.isFinite(event.ancho) && event.ancho >= 1 && event.ancho <= 1500) {
+      this.parcelaAnchoM = event.ancho;
+    }
+    if (Number.isFinite(event.largo) && event.largo >= 1 && event.largo <= 2500) {
+      this.parcelaLargoM = event.largo;
+    }
+    this.superficieHa = this.parcelaAnchoM * this.parcelaLargoM / 10000;
     this.recalcular();
   }
 
@@ -369,11 +390,9 @@ export class DashboardComponent implements OnInit {
     const volumenBaseM3 = this.superficieHa * cultivo.laminaMm * 10;
 
     // Punto 2: Aplicar factor climático si el usuario activó la recomendación
-    const factorClima = (this.ajusteClimaticoAplicado && this.climaActual)
-      ? this.climaActual.factorAjusteSugerido
-      : 1.0;
+    const factorClima = this.climaService.ajusteActivo() ? this.climaService.factorAjuste ?? 1 : 1;
 
-    this.volumenObjetivoM3 = Math.round(volumenBaseM3 * factorClima);
+    this.volumenObjetivoM3 = Math.round(volumenBaseM3 * factorClima * 1000) / 1000;
 
     // Punto 3: Comparativa vs Riego Tradicional sin aforo ("al ojo", eficiencia ~48%)
     this.volumenTradicionalM3 = Math.round(volumenBaseM3 * (0.85 / 0.48));
@@ -389,7 +408,9 @@ export class DashboardComponent implements OnInit {
     const area = b * y;
     const perimetro = b + 2 * y;
     const radioH = perimetro > 0 ? area / perimetro : 0;
-    const velocidad = radioH > 0 && n > 0 ? (1 / n) * Math.pow(radioH, 2 / 3) * Math.pow(S, 1 / 2) : 0;
+    const velocidad = b > 0 && y > 0 && n > 0 && S > 0
+      ? (1 / n) * Math.pow(radioH, 2 / 3) * Math.sqrt(S)
+      : 0;
     const caudalMatriz = area * velocidad;
 
     const totalCanaletas = this.canaletas.length;
@@ -403,8 +424,9 @@ export class DashboardComponent implements OnInit {
     this.caudalM3s = parseFloat(caudalEfectivo.toFixed(3));
     this.caudalLps = Math.round(caudalEfectivo * 1000);
 
-    this.froude = y > 0 ? parseFloat((velocidad / Math.sqrt(g * y)).toFixed(2)) : 0;
-    this.regimen = this.froude > 1.03 ? 'Supercrítico' : 'Subcrítico';
+    const froude = y > 0 ? velocidad / Math.sqrt(g * y) : 0;
+    this.froude = Number(froude.toFixed(2));
+    this.regimen = this.froude === 1 ? 'Crítico' : froude > 1 ? 'Supercrítico' : 'Subcrítico';
 
     if (caudalEfectivo > 0 && this.volumenObjetivoM3 > 0) {
       this.tiempoTotalHoras = (this.volumenObjetivoM3 / caudalEfectivo) / 3600;
@@ -423,17 +445,15 @@ export class DashboardComponent implements OnInit {
     this.costoTotalCLP = Math.round(this.volumenObjetivoM3 * this.tarifaM3CLP);
   }
 
+  private siguienteCanaletaId = 1;
+
   generarCanaletasPorDefecto(): void {
     this.canaletas = [];
-    const baseOrigin = this.orientacionRegaderas === 'vertical' ? 140 : 130;
-    const span = this.orientacionRegaderas === 'vertical' ? 620 : 380;
-
     for (let i = 1; i <= 3; i++) {
-      const pos = Math.round(baseOrigin + span * (i / 4));
       this.canaletas.push({
-        id: Date.now() + i,
+        id: this.siguienteCanaletaId++,
         nombre: `Regadera ${i}`,
-        posicion: pos,
+        posicion: i / 4,
         abierta: true
       });
     }
@@ -441,24 +461,32 @@ export class DashboardComponent implements OnInit {
 
   onAgregarCanaleta(): void {
     if (this.canaletas.length >= 8) return;
-    const span = this.orientacionRegaderas === 'vertical' ? 450 : 250;
-    this.canaletas.push({
-      id: Date.now(),
+    const limites = [0, ...this.canaletas.map(canaleta => canaleta.posicion).sort((a, b) => a - b), 1];
+    let mayorEspacio = 0;
+    let posicion = 0.5;
+    for (let i = 1; i < limites.length; i++) {
+      const espacio = limites[i] - limites[i - 1];
+      if (espacio > mayorEspacio) {
+        mayorEspacio = espacio;
+        posicion = limites[i - 1] + espacio / 2;
+      }
+    }
+    this.canaletas = [...this.canaletas, {
+      id: this.siguienteCanaletaId++,
       nombre: `Regadera ${this.canaletas.length + 1}`,
-      posicion: span + this.canaletas.length * 30,
+      posicion,
       abierta: true
-    });
+    }];
     this.recalcular();
   }
 
   onEliminarCanaletaChild(index: number): void {
-    this.canaletas.splice(index, 1);
+    this.canaletas = this.canaletas.filter((_canaleta, i) => i !== index);
     this.recalcular();
   }
 
   onConmutarOrientacion(): void {
     this.orientacionRegaderas = this.orientacionRegaderas === 'vertical' ? 'horizontal' : 'vertical';
-    this.generarCanaletasPorDefecto();
     this.recalcular();
   }
 
@@ -467,7 +495,9 @@ export class DashboardComponent implements OnInit {
     const w = window.open('', '_blank', 'width=800,height=900');
     if (!w) return;
 
+    w.opener = null;
     w.document.write(`
+      <!doctype html>
       <html>
       <head>
         <title>Comprobante de Turno - Flumen</title>
@@ -488,8 +518,8 @@ export class DashboardComponent implements OnInit {
           <small>Asociación de Canalistas / Junta de Vigilancia - Sistema FLUMEN Chile</small>
         </div>
         <div class="grid">
-          <div class="card"><span>Predio / Rol:</span><strong>${this.nombrePredio}</strong></div>
-          <div class="card"><span>Regante Responsable:</span><strong>${this.usuario.nombre}</strong></div>
+          <div class="card"><span>Predio / Rol:</span><strong id="predio"></strong></div>
+          <div class="card"><span>Regante Responsable:</span><strong id="regante"></strong></div>
           <div class="card"><span>Cultivo Afecto:</span><strong>${this.cultivoActual.nombre}</strong></div>
           <div class="card"><span>Superficie:</span><strong>${this.superficieHa} Ha (${this.numCuarteles} cuarteles)</strong></div>
           <div class="card"><span>Caudal Asignado:</span><strong>${this.caudalLps} L/s (${this.caudalM3s} m³/s)</strong></div>
@@ -501,14 +531,25 @@ export class DashboardComponent implements OnInit {
           <div><div class="line">Firma Celador / Juez de Río</div></div>
           <div><div class="line">Firma Regante Conforme</div></div>
         </div>
-        <script>window.onload = function() { window.print(); }</script>
       </body>
       </html>
     `);
+    w.document.getElementById('predio')!.textContent = this.nombrePredio;
+    w.document.getElementById('regante')!.textContent = this.usuario.nombre;
     w.document.close();
+    w.print();
   }
 
   guardarTurnoActual(): void {
+    if (this.guardando) return;
+    const positivos = [this.anchoBase, this.tiranteCm, this.rugosidadManning, this.superficieHa];
+    const noNegativos = [this.pendientePorc, this.tarifaM3CLP];
+    if (positivos.some(valor => !Number.isFinite(valor) || valor <= 0) ||
+        noNegativos.some(valor => !Number.isFinite(valor) || valor < 0) ||
+        (this.volumenObjetivoM3 > 0 && this.tiempoTotalHoras <= 0)) {
+      this.mensajeAlerta = 'Revisa la superficie, los parámetros del canal y el paso de agua.';
+      return;
+    }
     this.guardando = true;
     this.mensajeAlerta = '';
 
@@ -517,8 +558,9 @@ export class DashboardComponent implements OnInit {
     const area = Number((b * y).toFixed(3));
     const perimetro = Number((b + 2 * y).toFixed(3));
 
+    const usuarioId = this.usuario.id ?? this.usuario._id;
     const payload = {
-      usuarioId: (this.usuario && this.usuario._id && this.usuario._id.length === 24) ? this.usuario._id : null,
+      usuarioId: usuarioId && /^[0-9a-f]{24}$/i.test(usuarioId) ? usuarioId : null,
       nombrePredio: this.nombrePredio || 'Predio Agrícola General',
       cultivoKey: this.cultivoKey,
       cultivo: this.cultivoActual.nombre,
@@ -551,38 +593,54 @@ export class DashboardComponent implements OnInit {
       }
     };
 
-    const request$ = this.turnosService ? this.turnosService.guardarTurno(payload) : this.calculoService.guardarCalculo(payload);
-
-    request$.subscribe({
+    this.calculoService.guardarCalculo(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.guardando = false;
-        this.mensajeAlerta = '✓ Turno guardado exitosamente en MongoDB Atlas.';
+        this.mensajeAlerta = '✓ Turno guardado en el historial.';
         this.cargarHistorial();
-        setTimeout(() => this.mensajeAlerta = '', 3500);
+        this.cdr.markForCheck();
       },
       error: (err) => {
         this.guardando = false;
-        this.mensajeAlerta = '❌ Error al guardar el turno en MongoDB.';
-        console.error('Error al guardar el turno:', err);
+        this.mensajeAlerta = this.mensajeErrorApi(err, 'No se pudo guardar el turno.');
+        this.cdr.markForCheck();
       }
     });
   }
 
   cargarHistorial(): void {
-    this.calculoService.obtenerHistorial().subscribe({
-      next: (res) => { this.historial = res.data || []; },
-      error: () => {}
+    this.consultaHistorial?.unsubscribe();
+    this.cargandoHistorial = true;
+    this.errorHistorial = '';
+    this.consultaHistorial = this.calculoService.obtenerHistorial()
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res) => {
+        this.historial = res.data || [];
+        this.cargandoHistorial = false;
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.cargandoHistorial = false;
+        this.errorHistorial = this.mensajeErrorApi(err, 'No se pudo cargar el historial.');
+        this.cdr.markForCheck();
+      }
     });
   }
 
   eliminarRegistro(id: string): void {
     if (isPlatformBrowser(this.platformId) && confirm('¿Deseas eliminar este turno registrado?')) {
-      this.calculoService.eliminarCalculo(id).subscribe({
+      this.calculoService.eliminarCalculo(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.historial = this.historial.filter(h => h._id !== id);
-        }
+          this.cargarHistorial();
+        },
+        error: (err) => { this.mensajeAlerta = this.mensajeErrorApi(err, 'No se pudo eliminar el turno.'); }
       });
     }
+  }
+
+  private mensajeErrorApi(error: HttpErrorResponse, mensaje: string): string {
+    return typeof error.error?.message === 'string' ? error.error.message : mensaje;
   }
 
   private generarGraficoTortaBase64(datosPorCultivo: { [key: string]: number }): string {
@@ -651,18 +709,29 @@ export class DashboardComponent implements OnInit {
 
   // EXPORTACIÓN EXCEL (.XLSX) PROFESIONAL DIRECTA
   async exportarAExcel(): Promise<void> {
-    if (!isPlatformBrowser(this.platformId) || this.historial.length === 0) {
-      alert('No existen turnos registrados para exportar.');
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (this.historial.length === 0) {
+      this.mensajeAlerta = 'No hay turnos registrados para exportar.';
       return;
     }
 
-    const workbook = new ExcelJS.Workbook();
+    this.mensajeAlerta = '';
+    try {
+      await this.descargarReporteExcel();
+    } catch {
+      this.mensajeAlerta = 'No se pudo generar el reporte de Excel.';
+    }
+  }
+
+  private async descargarReporteExcel(): Promise<void> {
+    const { Workbook } = await import('exceljs');
+    const workbook = new Workbook();
     workbook.creator = 'FLUMEN - Gestión Hídrica';
 
-    const volumenesPorCultivo: { [key: string]: number } = {};
+    const volumenesPorCultivo: Record<string, number> = Object.create(null);
     this.historial.forEach(h => {
-      const cultivo = h.cultivo || h.predio?.cultivo || 'Palto Hass';
-      const vol = h.liquidacionTurno?.volumenM3 || h.gestionTurno?.volumenObjetivoM3 || 0;
+      const cultivo = h.cultivo || h.predio?.cultivo || 'Sin cultivo registrado';
+      const vol = h.liquidacionTurno?.volumenM3 ?? h.gestionTurno?.volumenObjetivoM3 ?? 0;
       volumenesPorCultivo[cultivo] = (volumenesPorCultivo[cultivo] || 0) + vol;
     });
 
@@ -773,7 +842,7 @@ export class DashboardComponent implements OnInit {
       const fecha = new Date(h.fechaCreacion).toLocaleString('es-CL');
       const predio = h.nombrePredio || h.predio?.nombre || 'Sector Los Maitenes';
       const cultivo = h.cultivo || h.predio?.cultivo || 'Palto Hass';
-      const superficie = h.superficieHa || h.predio?.superficieHa || 2.0;
+      const superficie = h.superficieHa ?? h.predio?.superficieHa ?? null;
       const caudal = h.calculosHidraulicos?.caudalLitrosSeg || h.resultadosHidraulicos?.caudalLitrosSeg || 0;
       const duracion = h.liquidacionTurno ? `${h.liquidacionTurno.tiempoHoras}h ${h.liquidacionTurno.tiempoMinutos}m` : (h.gestionTurno?.tiempoFormateado || '0h 0m');
       const volumen = h.liquidacionTurno?.volumenM3 || h.gestionTurno?.volumenObjetivoM3 || 0;
@@ -837,12 +906,43 @@ export class DashboardComponent implements OnInit {
 
   scrollHaciaHistorial(): void {
     if (isPlatformBrowser(this.platformId)) {
-      document.getElementById('sec-historial')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('sec-historial')?.scrollIntoView();
     }
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarVentanaActiva(): void {
+    this.sidebarMovilAbierta = false;
+  }
+
+  abrirDetalle(seccion: SeccionDetalle): void {
+    this.detalleActivo = seccion;
+  }
+
+  cerrarDetalle(): void {
+    this.detalleActivo = null;
+    this.turnoSeleccionado = undefined;
+  }
+
+  verTurnoGuardado(turno: TurnoHistorial): void {
+    const liquidacion = turno.liquidacionTurno;
+    this.turnoSeleccionado = {
+      predio: turno.nombrePredio ?? turno.predio?.nombre ?? 'Sin predio registrado',
+      fecha: turno.fechaCreacion,
+      cultivo: turno.cultivo ?? turno.predio?.cultivo ?? 'Sin cultivo registrado',
+      caudal: turno.calculosHidraulicos?.caudalLitrosSeg ?? turno.resultadosHidraulicos?.caudalLitrosSeg,
+      volumen: liquidacion?.volumenM3 ?? turno.gestionTurno?.volumenObjetivoM3,
+      costo: liquidacion?.costoTotalCLP ?? turno.gestionTurno?.costoTotalCLP,
+      duracion: liquidacion
+        ? `${liquidacion.tiempoHoras} h ${liquidacion.tiempoMinutos} min`
+        : turno.gestionTurno?.tiempoFormateado ?? '—'
+    };
+    this.abrirDetalle('historial');
   }
 
   // Punto 4: Agenda de Reparto y Detección de Conflictos
   abrirModalAgenda(): void {
+    this.errorAgenda = '';
     this.nuevoBloqueAgenda = {
       predio: this.nombrePredio,
       horaInicio: '09:00',
@@ -856,33 +956,27 @@ export class DashboardComponent implements OnInit {
     this.mostrarModalAgenda = false;
   }
 
-  private horaAMinutos(hora: string): number {
-    const [h, m] = hora.split(':').map(Number);
-    return (h || 0) * 60 + (m || 0);
-  }
-
-  private minutosAHora(totalMin: number): string {
-    const minDia = ((Math.round(totalMin) % 1440) + 1440) % 1440;
-    const h = Math.floor(minDia / 60);
-    const m = minDia % 60;
-    return `${h < 10 ? '0' + h : h}:${m < 10 ? '0' + m : m}`;
-  }
-
   agregarBloqueAgenda(): void {
-    if (!this.nuevoBloqueAgenda.predio.trim()) return;
-    const inicioMin = this.horaAMinutos(this.nuevoBloqueAgenda.horaInicio);
-    const finMin = inicioMin + Math.round(this.nuevoBloqueAgenda.duracionHoras * 60);
+    const { predio, horaInicio, caudalSolicitadoLps, duracionHoras } = this.nuevoBloqueAgenda;
+    if (!predio.trim() || !/^([01]\d|2[0-3]):[0-5]\d$/.test(horaInicio) ||
+        !Number.isFinite(caudalSolicitadoLps) || caudalSolicitadoLps <= 0 ||
+        !Number.isFinite(duracionHoras) || duracionHoras < 1 / 60 || duracionHoras > 24) {
+      this.errorAgenda = 'Indica un predio, una hora, un caudal positivo y una duración entre 1 minuto y 24 horas.';
+      return;
+    }
+    this.errorAgenda = '';
+    const finMin = horaAMinutos(horaInicio) + Math.round(duracionHoras * 60);
 
     this.agendaTurnos.push({
       id: Date.now(),
-      predio: this.nuevoBloqueAgenda.predio.trim(),
-      horaInicio: this.nuevoBloqueAgenda.horaInicio,
-      horaFin: this.minutosAHora(finMin),
-      caudalLps: Number(this.nuevoBloqueAgenda.caudalSolicitadoLps),
-      duracionHoras: Number(this.nuevoBloqueAgenda.duracionHoras)
+      predio: predio.trim(),
+      horaInicio,
+      horaFin: minutosAHora(finMin),
+      caudalLps: caudalSolicitadoLps,
+      duracionHoras
     });
 
-    this.agendaTurnos.sort((a, b) => this.horaAMinutos(a.horaInicio) - this.horaAMinutos(b.horaInicio));
+    this.agendaTurnos.sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
   }
 
   eliminarBloqueAgenda(id: number): void {
@@ -894,43 +988,22 @@ export class DashboardComponent implements OnInit {
     picoCaudalLps: number;
     franjaCritica: string;
   } {
-    let pico = 0;
-    let franja = '';
-
-    for (const turno of this.agendaTurnos) {
-      const iniA = this.horaAMinutos(turno.horaInicio);
-      const finA = iniA + Math.round(turno.duracionHoras * 60);
-
-      let caudalSimultaneo = 0;
-      for (const otro of this.agendaTurnos) {
-        const iniB = this.horaAMinutos(otro.horaInicio);
-        const finB = iniB + Math.round(otro.duracionHoras * 60);
-
-        if (iniA < finB && finA > iniB) {
-          caudalSimultaneo += otro.caudalLps;
-        }
-      }
-
-      if (caudalSimultaneo > pico) {
-        pico = caudalSimultaneo;
-        franja = `${turno.horaInicio} - ${turno.horaFin}`;
-      }
-    }
-
+    const pico = calcularPicoCaudal(this.agendaTurnos);
     return {
-      hayConflicto: pico > this.capacidadMaximaCanalLps,
-      picoCaudalLps: pico,
-      franjaCritica: franja
+      ...pico,
+      hayConflicto: this.capacidadMaximaCanalLps > 0 && pico.picoCaudalLps > this.capacidadMaximaCanalLps
     };
   }
 
   // Modal de Configuración de Usuario
   abrirModalConfig(): void {
+    this.errorConfig = '';
     this.usuarioEdit = {
       nombre: this.usuario.nombre || 'Regante',
       correo: this.usuario.correo || '',
       ocupacion: this.usuario.ocupacion || 'agricultor_particular',
-      asociacion: this.usuario.asociacion || 'Canalistas Zona Central'
+      asociacion: this.usuario.asociacion || 'Canalistas Zona Central',
+      tarifaM3CLP: this.tarifaM3CLP
     };
     this.mostrarModalConfig = true;
   }
@@ -940,6 +1013,11 @@ export class DashboardComponent implements OnInit {
   }
 
   guardarConfigUsuario(): void {
+    const tarifa = this.usuarioEdit.tarifaM3CLP;
+    if (tarifa === null || !Number.isFinite(tarifa) || tarifa < 0) {
+      this.errorConfig = 'Ingresa una tarifa válida de cero o más pesos por m³.';
+      return;
+    }
     this.usuario = {
       ...this.usuario,
       nombre: this.usuarioEdit.nombre.trim(),
@@ -949,21 +1027,89 @@ export class DashboardComponent implements OnInit {
     };
 
     this.asignarEtiquetaOcupacion(this.usuario.ocupacion);
+    this.tarifaM3CLP = tarifa;
+    this.recalcular();
 
     if (isPlatformBrowser(this.platformId)) {
-      localStorage.setItem('flumen_user', JSON.stringify(this.usuario));
+      this.authService.guardarPerfilLocal(this.usuario);
     }
 
-    this.mensajeAlerta = '✓ Perfil de regante actualizado correctamente.';
-    setTimeout(() => this.mensajeAlerta = '', 3000);
+    this.mensajeAlerta = '✓ Perfil actualizado en este navegador.';
     this.cerrarModalConfig();
   }
   cambiarModoInterfaz(modo: 'campo' | 'tecnico'): void {
+    if (this.modoInterfaz === modo) return;
     this.modoInterfaz = modo;
     if (modo === 'campo') {
-      this.unidadSuperficieCampo = 'ha';
-      this.valorSuperficieCampo = this.superficieHa;
+      this.pasoCampo = 1;
+      this.errorCampo = '';
+      this.mensajeAlerta = '';
+      this.cambiarUnidadSuperficieCampo(this.unidadSuperficieCampo);
+      this.canalCampo = {
+        ancho: Number(this.anchoBase),
+        tirante: Number(this.tiranteCm),
+        pendiente: Number(this.pendientePorc),
+        rugosidad: Number(this.rugosidadManning)
+      };
     }
+  }
+
+  get compuertasCampoAbiertas(): number {
+    return this.canaletas.filter(canaleta => canaleta.abierta !== false).length;
+  }
+
+  get duracionCampo(): string {
+    if (this.volumenObjetivoM3 === 0) return 'Sin riego programado';
+    if (this.tiempoTotalHoras === 0) return 'Sin caudal para el turno';
+    if (this.horasTurno === 0 && this.minutosTurno === 0) return 'Menos de 1 minuto';
+    if (this.horasTurno === 0) return `${this.minutosTurno} min`;
+    return `${this.horasTurno} h ${this.minutosTurno} min`;
+  }
+
+  get turnoCampoEjecutable(): boolean {
+    return this.volumenObjetivoM3 > 0 && this.tiempoTotalHoras > 0 && Number.isFinite(this.tiempoTotalHoras);
+  }
+
+  avanzarCampo(panel: HTMLElement): void {
+    if (this.pasoCampo === 1) {
+      if (this.areaCampoMetros(this.valorSuperficieCampo, this.unidadSuperficieCampo) === null) {
+        this.errorCampo = 'Ingresa una superficie válida dentro del rango que admite el plano.';
+        return;
+      }
+      this.pasoCampo = 2;
+    } else if (this.pasoCampo === 2) {
+      const { ancho, tirante, pendiente, rugosidad } = this.canalCampo;
+      if (ancho === null || tirante === null || pendiente === null || rugosidad === null ||
+          ![ancho, tirante, pendiente, rugosidad].every(Number.isFinite) ||
+          ancho <= 0 || tirante < 0 || pendiente < 0 || rugosidad <= 0) {
+        this.errorCampo = 'Ingresa un ancho mayor que cero, un tirante y una pendiente desde cero, y selecciona el material.';
+        return;
+      }
+      this.anchoBase = ancho;
+      this.tiranteCm = tirante;
+      this.pendientePorc = pendiente;
+      this.rugosidadManning = rugosidad;
+      this.recalcular();
+      this.pasoCampo = 3;
+    }
+    this.enfocarPasoCampo(panel);
+  }
+
+  volverCampo(panel: HTMLElement): void {
+    this.pasoCampo = this.pasoCampo === 3 ? 2 : 1;
+    this.enfocarPasoCampo(panel);
+  }
+
+  private enfocarPasoCampo(panel: HTMLElement): void {
+    this.errorCampo = '';
+    panel.focus();
+    panel.scrollIntoView?.({ block: 'start' });
+  }
+
+  alternarCompuertaCampo(id: number): void {
+    this.onCanaletasChange(this.canaletas.map(canaleta =>
+      canaleta.id === id ? { ...canaleta, abierta: canaleta.abierta === false } : canaleta
+    ));
   }
 
   seleccionarCultivoRapido(key: string): void {
@@ -971,20 +1117,26 @@ export class DashboardComponent implements OnInit {
     this.recalcular();
   }
 
-  ajustarSuperficieCampo(valor: number, unidad: 'ha' | 'cuadras'): void {
+  cambiarUnidadSuperficieCampo(unidad: 'ha' | 'cuadras'): void {
     this.unidadSuperficieCampo = unidad;
-    this.valorSuperficieCampo = Math.max(0.1, Number(valor) || 0.5);
+    this.valorSuperficieCampo = Number((this.superficieHa / (unidad === 'ha' ? 1 : 1.5625)).toFixed(4));
+  }
 
-    // 1 cuadra chilena = 1.5625 hectáreas
-    const hectareas = unidad === 'cuadras'
-      ? this.valorSuperficieCampo * 1.5625
-      : this.valorSuperficieCampo;
+  private areaCampoMetros(valor: number | null, unidad: 'ha' | 'cuadras'): number | null {
+    if (valor === null || !Number.isFinite(valor)) return null;
+    const areaM2 = valor * (unidad === 'ha' ? 10000 : 15625);
+    return areaM2 >= 1 && areaM2 <= 1500 * 2500 ? areaM2 : null;
+  }
 
-    this.superficieHa = Number(hectareas.toFixed(2));
-    const ladoAprox = Math.round(Math.sqrt(this.superficieHa * 10000));
-    this.parcelaAnchoM = ladoAprox;
-    this.parcelaLargoM = ladoAprox;
-    this.recalcular();
+  ajustarSuperficieCampo(valor: number | null, unidad: 'ha' | 'cuadras'): void {
+    this.valorSuperficieCampo = valor;
+    const areaM2 = this.areaCampoMetros(valor, unidad);
+    if (areaM2 === null) return;
+    const proporcion = this.parcelaAnchoM / this.parcelaLargoM;
+    const ancho = Math.max(1, areaM2 / 2500, Math.min(1500, areaM2, Math.sqrt(areaM2 * proporcion)));
+    this.onDimensionesChange({ ancho, largo: Math.max(1, Math.min(2500, areaM2 / ancho)) });
+    this.unidadSuperficieCampo = unidad;
+    this.errorCampo = '';
   }
 
   escucharInstruccionVoz(): void {
@@ -995,15 +1147,18 @@ export class DashboardComponent implements OnInit {
 
     window.speechSynthesis.cancel();
 
-    const climaTexto = this.climaActual
-      ? (this.climaActual.lluvia48h >= 12
-          ? 'Atención: se pronostican lluvias fuertes, se recomienda postergar el riego.'
-          : `El clima en ${this.climaActual.zona.split('(')[0]} está despejado con ${this.climaActual.temp} grados.`)
-      : '';
-
-    const texto = `Instrucción de riego Flumen para ${this.nombrePredio}. ` +
-      `Para regar ${this.superficieHa} hectáreas de ${this.cultivoActual.nombre}, ` +
-      `debes abrir tu compuerta durante ${this.horasTurno} horas y ${this.minutosTurno} minutos. ` +
+    const temperatura = this.climaService.datos()?.current?.['temperature_2m'];
+    const lluvia = this.climaService.lluviaHoyManana;
+    const climaTexto = lluvia !== null && lluvia >= 12
+      ? 'Hay lluvia fuerte en el pronóstico para hoy y mañana.'
+      : temperatura == null ? '' : `La temperatura actual estimada es de ${Math.round(temperatura)} grados.`;
+    const superficie = this.superficieHa.toLocaleString('es-CL', { maximumFractionDigits: 4 });
+    const duracion = this.horasTurno || this.minutosTurno
+      ? `${this.horasTurno} horas y ${this.minutosTurno} minutos`
+      : 'menos de un minuto';
+    const texto = `Estimación de riego Flumen para ${this.nombrePredio}. ` +
+      `Para ${superficie} hectáreas de ${this.cultivoActual.nombre}, ` +
+      `el turno simulado dura ${duracion}. ` +
       `El costo estimado del turno es de ${this.costoTotalCLP} pesos. ${climaTexto}`;
 
     const utterance = new SpeechSynthesisUtterance(texto);
@@ -1016,16 +1171,16 @@ export class DashboardComponent implements OnInit {
     if (!isPlatformBrowser(this.platformId)) return;
 
     const mensaje =
-      `*ORDEN DE RIEGO - SISTEMA FLUMEN*\n` +
+      `*TURNO ESTIMADO - FLUMEN*\n` +
       `📍 *Predio:* ${this.nombrePredio}\n` +
       `👤 *Regante:* ${this.usuario.nombre}\n` +
       `🌱 *Cultivo:* ${this.cultivoActual.nombre} (${this.superficieHa} Ha)\n` +
-      `⏱️ *Abrir compuerta:* ${this.horasTurno}h ${this.minutosTurno}m (${this.tiempoPorCuartelStr})\n` +
+      `⏱️ *Duración estimada:* ${this.duracionCampo}\n` +
       `💧 *Caudal:* ${this.caudalLps} L/s | *Volumen:* ${this.volumenObjetivoM3.toLocaleString('es-CL')} m³\n` +
       `💰 *Valor estimado:* $${this.costoTotalCLP.toLocaleString('es-CL')} CLP`;
 
     const url = `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   abrirModalIncidencia(): void {
@@ -1053,8 +1208,7 @@ export class DashboardComponent implements OnInit {
       descripcion: this.incidenciaCanal.descripcion.trim() || 'Sin observaciones adicionales'
     });
 
-    this.mensajeAlerta = '🚨 Aviso registrado para el Celador y la Asociación de Canalistas.';
-    setTimeout(() => this.mensajeAlerta = '', 4000);
+    this.mensajeAlerta = 'Aviso registrado en el panel durante esta sesión.';
     this.cerrarModalIncidencia();
   }
   cerrarSesion(): void {

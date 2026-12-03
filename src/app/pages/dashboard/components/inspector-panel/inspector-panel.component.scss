@@ -142,6 +142,7 @@ $font-mono: 'JetBrains Mono', 'Roboto Mono', monospace;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+    min-width: 0;
 
     label {
       font-size: 0.72rem;
@@ -150,6 +151,8 @@ $font-mono: 'JetBrains Mono', 'Roboto Mono', monospace;
     }
 
     input, select {
+      width: 100%;
+      min-width: 0;
       height: 34px;
       padding: 0 0.65rem;
       border: 1px solid $c-border;
@@ -169,8 +172,14 @@ $font-mono: 'JetBrains Mono', 'Roboto Mono', monospace;
 
   .form-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
+  }
+
+  .dimension-error {
+    margin: 0;
+    color: #8f3636;
+    font-size: 0.78rem;
   }
 
   .surface-summary {

@@ -51,8 +51,8 @@ import { CommonModule } from '@angular/common';
       }
 
       .tooltip-card {
-        visibility: hidden;
-        opacity: 0;
+        display: none;
+        box-sizing: border-box;
         width: 240px;
         background: #09121d;
         color: #f1f5f9;
@@ -66,7 +66,6 @@ import { CommonModule } from '@angular/common';
         box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
         border: 1px solid #334155;
         pointer-events: none;
-        transition: opacity 0.2s ease, transform 0.2s ease;
         white-space: normal;
 
         &.top {
@@ -121,9 +120,16 @@ import { CommonModule } from '@angular/common';
 
       &:hover .tooltip-card,
       &:focus .tooltip-card {
-        visibility: visible;
-        opacity: 1;
-        transform: translateX(-50%) translateY(0);
+        display: block;
+      }
+
+      @media (max-width: 768px) {
+        .tooltip-card:is(.top, .bottom, .left, .right) {
+          position: fixed;
+          inset: auto 0.85rem 0.85rem;
+          width: auto;
+          transform: none;
+        }
       }
     }
   `]

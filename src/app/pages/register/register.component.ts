@@ -46,6 +46,7 @@ export class RegisterComponent {
   ) {}
 
   onRegister(): void {
+    if (this.cargando) return;
     this.notificacion = null;
 
     if (!this.userData.nombre.trim() || !this.userData.correo.trim() || !this.userData.password) {
@@ -67,7 +68,7 @@ export class RegisterComponent {
     if (this.userData.password.length < 6) {
       this.notificacion = {
         tipo: 'aviso',
-        mensaje: 'La contraseña debe contener un mínimo de 6 caracteres.'
+        mensaje: 'Usa una contraseña de al menos 6 caracteres.'
       };
       return;
     }
@@ -84,7 +85,6 @@ export class RegisterComponent {
 
     const payload = {
       nombre: this.userData.nombre.trim(),
-      email: this.userData.correo.trim().toLowerCase(),
       correo: this.userData.correo.trim().toLowerCase(),
       ocupacion: this.userData.ocupacion,
       password: this.userData.password
@@ -92,7 +92,6 @@ export class RegisterComponent {
 
     this.authService.register(payload).subscribe({
       next: () => {
-        this.cargando = false;
         this.notificacion = {
           tipo: 'exito',
           mensaje: '¡Cuenta creada exitosamente! Redirigiendo al inicio de sesión...'

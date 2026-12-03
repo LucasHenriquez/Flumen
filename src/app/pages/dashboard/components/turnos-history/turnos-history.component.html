@@ -1,15 +1,29 @@
-<section id="sec-historial" class="history-section">
+<section id="sec-historial" class="history-section" aria-labelledby="historial-heading">
   <div class="history-card">
     <div class="history-header">
       <div class="header-title">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
           <polyline points="14 2 14 8 20 8"></polyline>
           <line x1="16" y1="13" x2="8" y2="13"></line>
         </svg>
-        <h3>Historial Oficial de Turnos de Riego</h3>
+        <h2 id="historial-heading">Historial de turnos</h2>
       </div>
-      <span class="badge-mongo">{{ historial.length }} registros</span>
+      <button
+        type="button"
+        class="btn-exportar"
+        [disabled]="!historial.length || cargando"
+        (click)="exportar.emit()"
+      >
+        Descargar Excel
+      </button>
     </div>
 
     <div class="table-container">
@@ -29,47 +43,104 @@
         </thead>
         <tbody>
           <tr *ngFor="let turno of historial">
-            <td class="td-date">{{ turno.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td class="td-date">{{ turno.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}</td>
             <td class="td-predio">
-              <strong>{{ turno.nombrePredio || turno.predio?.nombre || 'Sector Los Maitenes' }}</strong>
+              <strong>{{
+                turno.nombrePredio || turno.predio?.nombre || 'Sin predio registrado'
+              }}</strong>
             </td>
             <td>
               <span class="crop-tag">
-                {{ turno.cultivoIcono || '🌱' }} {{ turno.cultivo || turno.predio?.cultivo || 'Cultivo no especificado' }}
+                {{ turno.cultivoIcono || '🌱' }}
+                {{ turno.cultivo || turno.predio?.cultivo || 'Cultivo no especificado' }}
               </span>
             </td>
-            <td>{{ turno.superficieHa || turno.predio?.superficieHa || '2.0' }} Ha</td>
+            <td>
+              <ng-container
+                *ngIf="
+                  (turno.superficieHa ?? turno.predio?.superficieHa) != null;
+                  else sinSuperficie
+                "
+              >
+                {{ turno.superficieHa ?? turno.predio?.superficieHa }} ha
+              </ng-container>
+              <ng-template #sinSuperficie>—</ng-template>
+            </td>
             <td>
               <span class="badge-flow">
-                {{ turno.calculosHidraulicos?.caudalLitrosSeg || turno.resultadosHidraulicos?.caudalLitrosSeg || 0 }} L/s
+                {{
+                  turno.calculosHidraulicos?.caudalLitrosSeg ??
+                    turno.resultadosHidraulicos?.caudalLitrosSeg ??
+                    '—'
+                }}
+                L/s
               </span>
             </td>
             <td class="td-duration">
               <ng-container *ngIf="turno.liquidacionTurno">
-                {{ turno.liquidacionTurno.tiempoHoras }}h {{ turno.liquidacionTurno.tiempoMinutos < 10 ? '0' + turno.liquidacionTurno.tiempoMinutos : turno.liquidacionTurno.tiempoMinutos }}m
+                {{ turno.liquidacionTurno.tiempoHoras }}h
+                {{
+                  turno.liquidacionTurno.tiempoMinutos < 10
+                    ? '0' + turno.liquidacionTurno.tiempoMinutos
+                    : turno.liquidacionTurno.tiempoMinutos
+                }}m
               </ng-container>
               <ng-container *ngIf="!turno.liquidacionTurno">
-                {{ turno.gestionTurno?.tiempoFormateado || '0h 0m' }}
+                {{ turno.gestionTurno?.tiempoFormateado ?? '—' }}
               </ng-container>
             </td>
             <td class="td-volume">
-              {{ (turno.liquidacionTurno?.volumenM3 || turno.gestionTurno?.volumenObjetivoM3 || 0) | number }} m³
+              {{
+                (turno.liquidacionTurno?.volumenM3 ?? turno.gestionTurno?.volumenObjetivoM3
+                  | number) ?? '—'
+              }}
+              m³
             </td>
             <td class="td-cost">
-              <strong>${{ (turno.liquidacionTurno?.costoTotalCLP || turno.gestionTurno?.costoTotalCLP || 0) | number }}</strong>
+              <strong
+                >${{
+                  (turno.liquidacionTurno?.costoTotalCLP ?? turno.gestionTurno?.costoTotalCLP
+                    | number) ?? '—'
+                }}</strong
+              >
             </td>
             <td class="text-center">
-              <button type="button" class="btn-delete" (click)="eliminarRegistro.emit(turno._id)" title="Eliminar registro">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <button
+                type="button"
+                class="btn-ver-turno"
+                aria-haspopup="dialog"
+                (click)="verDetalle.emit(turno)"
+              >
+                Ver detalle
+              </button>
+              <button
+                type="button"
+                class="btn-delete"
+                (click)="eliminarRegistro.emit(turno._id)"
+                aria-label="Eliminar registro"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
                   <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  <path
+                    d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+                  ></path>
                 </svg>
               </button>
             </td>
           </tr>
-          <tr *ngIf="historial.length === 0">
+          <tr *ngIf="cargando || error || historial.length === 0">
             <td colspan="9" class="empty-state">
-              🍃 No hay turnos registrados en la base de datos todavía.
+              <span *ngIf="cargando" role="status">Cargando historial…</span>
+              <span *ngIf="error" role="alert">{{ error }}</span>
+              <button *ngIf="error" type="button" (click)="reintentar.emit()">Reintentar</button>
+              <span *ngIf="!cargando && !error">Todavía no hay turnos registrados.</span>
             </td>
           </tr>
         </tbody>

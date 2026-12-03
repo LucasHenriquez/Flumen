@@ -1,119 +1,180 @@
 <div class="flumen-app-layout">
-  <!-- FONDO OSCURO MÓVIL AL ABRIR MENÚ -->
-  <div class="mobile-backdrop" *ngIf="sidebarMovilAbierta" (click)="sidebarMovilAbierta = false"></div>
+  <button type="button" class="skip-link" (click)="contenidoDashboard.focus()">
+    Saltar al contenido
+  </button>
+  <div
+    class="mobile-backdrop"
+    *ngIf="sidebarMovilAbierta"
+    (click)="sidebarMovilAbierta = false"
+  ></div>
 
-  <!-- SIDEBAR LATERAL ADAPTABLE 100vh / MÓVIL -->
-  <aside class="app-sidebar" [class.collapsed]="sidebarColapsada" [class.mobile-open]="sidebarMovilAbierta">
+  <aside
+    id="menu-dashboard"
+    class="app-sidebar"
+    [class.collapsed]="sidebarColapsada"
+    [class.mobile-open]="sidebarMovilAbierta"
+  >
     <div class="sidebar-header">
       <div class="brand-wrapper">
-        <img 
-          src="/media/logo-flumen.png" 
-          alt="Flumen Logo" 
-          class="flumen-logo-img" 
-          width="36" 
-          height="36"
-        />
+        <img src="/media/logo-flumen.png" alt="" class="flumen-logo-img" width="36" height="36" />
         <div class="brand-text" *ngIf="!sidebarColapsada">
-          <h2>FLUMEN</h2>
+          <strong>FLUMEN</strong>
           <span>Gestión Hídrica</span>
         </div>
       </div>
-      <button type="button" class="btn-toggle-sidebar desktop-only" (click)="sidebarColapsada = !sidebarColapsada" [title]="sidebarColapsada ? 'Expandir menú' : 'Colapsar menú'">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polyline [attr.points]="sidebarColapsada ? '9 18 15 12 9 6' : '15 18 9 12 15 6'"></polyline>
+      <button
+        type="button"
+        class="btn-toggle-sidebar desktop-only"
+        (click)="sidebarColapsada = !sidebarColapsada"
+        [title]="sidebarColapsada ? 'Expandir menú' : 'Colapsar menú'"
+        [attr.aria-label]="sidebarColapsada ? 'Expandir menú' : 'Colapsar menú'"
+        [attr.aria-expanded]="!sidebarColapsada"
+        aria-controls="navegacion-dashboard"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+        >
+          <polyline
+            [attr.points]="sidebarColapsada ? '9 18 15 12 9 6' : '15 18 9 12 15 6'"
+          ></polyline>
         </svg>
       </button>
-      <button type="button" class="btn-toggle-sidebar mobile-only" (click)="sidebarMovilAbierta = false" title="Cerrar menú">
+      <button
+        type="button"
+        class="btn-toggle-sidebar mobile-only"
+        (click)="sidebarMovilAbierta = false"
+        aria-label="Cerrar menú"
+      >
         &times;
       </button>
     </div>
 
-    <!-- NAVEGACIÓN PRINCIPAL -->
-    <nav class="sidebar-nav">
-      <button type="button" class="nav-item active" (click)="sidebarMovilAbierta = false" title="Área de trabajo principal con croquis interactivo y parámetros">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-        </svg>
-        <span *ngIf="!sidebarColapsada">Croquis & Simulador</span>
+    <nav id="navegacion-dashboard" class="sidebar-nav" aria-label="Herramientas de riego">
+      <a
+        routerLink="/dashboard"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        class="nav-item"
+        (click)="sidebarMovilAbierta = false"
+        aria-label="Resumen"
+      >
+        <app-dashboard-icon nombre="resumen" />
+        <span *ngIf="!sidebarColapsada">Resumen</span>
+      </a>
+
+      <a
+        routerLink="/dashboard/simulador"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        class="nav-item"
+        (click)="sidebarMovilAbierta = false"
+        aria-label="Simulador de riego"
+      >
+        <app-dashboard-icon nombre="simulador" />
+        <span *ngIf="!sidebarColapsada">Simulador de riego</span>
+      </a>
+
+      <a
+        routerLink="/dashboard/clima"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        class="nav-item"
+        (click)="sidebarMovilAbierta = false"
+        aria-label="Clima agrícola"
+      >
+        <app-dashboard-icon nombre="clima" />
+        <span *ngIf="!sidebarColapsada">Clima agrícola</span>
+      </a>
+      <button
+        *ngIf="mostrarResumen()"
+        type="button"
+        class="nav-item"
+        (click)="scrollHaciaHistorial(); sidebarMovilAbierta = false"
+        aria-label="Historial de turnos"
+      >
+        <app-dashboard-icon nombre="historial" />
+        <span *ngIf="!sidebarColapsada">Historial de turnos</span>
+        <span *ngIf="!sidebarColapsada && historial.length > 0" class="badge-count">{{
+          historial.length
+        }}</span>
       </button>
 
-      <button type="button" class="nav-item" (click)="abrirModalAgenda(); sidebarMovilAbierta = false" title="Coordinar horarios entre regantes y detectar sobrecarga del canal">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-          <line x1="16" y1="2" x2="16" y2="6"></line>
-          <line x1="8" y1="2" x2="8" y2="6"></line>
-          <line x1="3" y1="10" x2="21" y2="10"></line>
-        </svg>
-        <span *ngIf="!sidebarColapsada">Agenda de Reparto</span>
-        <span *ngIf="!sidebarColapsada && analisisConflictosCanal.hayConflicto" class="badge-alert">!</span>
-      </button>
-
-      <button type="button" class="nav-item" (click)="imprimirComprobanteTurno(); sidebarMovilAbierta = false" title="Generar comprobante formal de entrega de agua para el celador">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="6 9 6 2 18 2 18 9"></polyline>
-          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-          <rect x="6" y="14" width="12" height="8"></rect>
-        </svg>
-        <span *ngIf="!sidebarColapsada">Orden de Compuerta</span>
-      </button>
-
-      <button type="button" class="nav-item" (click)="scrollHaciaHistorial(); sidebarMovilAbierta = false" title="Revisar cálculos y turnos guardados en la nube">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" y1="13" x2="8" y2="13"></line>
-        </svg>
-        <span *ngIf="!sidebarColapsada">Historial Turnos</span>
-        <span *ngIf="!sidebarColapsada && historial.length > 0" class="badge-count">{{ historial.length }}</span>
-      </button>
-
-      <button type="button" class="nav-item" (click)="exportarAExcel(); sidebarMovilAbierta = false" title="Descargar reporte ejecutivo en Excel con gráficos y métricas">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        <span *ngIf="!sidebarColapsada">Descargar Excel</span>
-      </button>
-
-      <button type="button" class="nav-item" (click)="abrirModalConfig(); sidebarMovilAbierta = false" title="Ajustar perfil, asociación de canalistas y tarifa por m³">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
+      <button
+        type="button"
+        class="nav-item"
+        (click)="abrirModalConfig(); sidebarMovilAbierta = false"
+        aria-label="Configuración"
+        aria-haspopup="dialog"
+      >
+        <app-dashboard-icon nombre="perfil" />
         <span *ngIf="!sidebarColapsada">Configuración</span>
       </button>
     </nav>
 
-    <!-- PIE DEL SIDEBAR: USUARIO Y CIERRE -->
     <div class="sidebar-footer">
-      <div class="user-chip" *ngIf="!sidebarColapsada" (click)="abrirModalConfig(); sidebarMovilAbierta = false" title="Haz clic para editar tus datos y ocupación">
-        <div class="user-avatar">{{ usuario.nombre ? usuario.nombre.charAt(0).toUpperCase() : 'R' }}</div>
-        <div class="user-details">
+      <button
+        type="button"
+        class="user-chip"
+        *ngIf="!sidebarColapsada"
+        (click)="abrirModalConfig(); sidebarMovilAbierta = false"
+        aria-haspopup="dialog"
+      >
+        <span class="user-avatar" aria-hidden="true">
+          {{ usuario.nombre ? usuario.nombre.charAt(0).toUpperCase() : 'R' }}
+        </span>
+        <span class="user-details">
           <strong class="user-name">{{ usuario.nombre }}</strong>
           <span class="user-role">{{ ocupacionEtiqueta }}</span>
-        </div>
-      </div>
-      <button type="button" class="btn-logout" (click)="cerrarSesion()" title="Cerrar Sesión de forma segura">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        </span>
+      </button>
+      <button type="button" class="btn-logout" (click)="cerrarSesion()" aria-label="Cerrar sesión">
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
           <polyline points="16 17 21 12 16 7"></polyline>
           <line x1="21" y1="12" x2="9" y2="12"></line>
         </svg>
-        <span *ngIf="!sidebarColapsada">Salir</span>
+        <span *ngIf="!sidebarColapsada">Cerrar sesión</span>
       </button>
     </div>
   </aside>
 
-  <!-- WORKSPACE PRINCIPAL -->
-  <main class="main-workspace">
-    <!-- BARRA SUPERIOR SOLO PARA CELULARES -->
+  <main
+    #contenidoDashboard
+    class="main-workspace"
+    id="contenido-dashboard"
+    tabindex="-1"
+    [attr.inert]="sidebarMovilAbierta ? '' : null"
+  >
     <div class="mobile-topbar">
-      <button type="button" class="btn-hamburger" (click)="sidebarMovilAbierta = true" aria-label="Abrir menú">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5">
+      <button
+        type="button"
+        class="btn-hamburger"
+        (click)="sidebarMovilAbierta = true; sidebarColapsada = false"
+        aria-label="Abrir menú"
+        aria-controls="menu-dashboard"
+        [attr.aria-expanded]="sidebarMovilAbierta"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+        >
           <line x1="3" y1="6" x2="21" y2="6"></line>
           <line x1="3" y1="12" x2="21" y2="12"></line>
           <line x1="3" y1="18" x2="21" y2="18"></line>
@@ -121,453 +182,234 @@
       </button>
       <div class="mobile-brand">
         <strong>FLUMEN</strong>
-        <span>{{ nombrePredio }}</span>
       </div>
-      <button type="button" class="btn-mobile-print" (click)="imprimirComprobanteTurno()" title="Imprimir Orden">
+      <button
+        type="button"
+        class="btn-mobile-print"
+        *ngIf="mostrarResumen()"
+        (click)="abrirDetalle('orden')"
+        aria-label="Vista previa de la orden desde la barra móvil"
+      >
         🖨️
       </button>
     </div>
 
-    <!-- CONMUTADOR DE EXPERIENCIA: MODO CAMPO (FÁCIL) VS MODO TÉCNICO -->
-    <div class="experience-mode-bar">
-      <div class="mode-pills">
-        <button 
-          type="button" 
-          class="mode-btn" 
-          [class.active]="modoInterfaz === 'campo'" 
-          (click)="cambiarModoInterfaz('campo')">
-          🌾 Modo Campo (Fácil 3 Pasos)
-        </button>
-        <button 
-          type="button" 
-          class="mode-btn" 
-          [class.active]="modoInterfaz === 'tecnico'" 
-          (click)="cambiarModoInterfaz('tecnico')">
-          🛠️ Modo Técnico & Croquis CAD
-        </button>
-      </div>
-
-      <button type="button" class="btn-report-canal" (click)="abrirModalIncidencia()">
-        🚨 Avisar Problema en Canal
-        <span class="inc-badge" *ngIf="incidenciasReportadas.length > 0">{{ incidenciasReportadas.length }}</span>
-      </button>
-    </div>
-
-    <!-- BARRA SUPERIOR DE KPIS CON TOOLTIPS EXPLICATIVOS -->
-    <header class="top-kpi-bar">
-      <!-- KPI 1: TIEMPO RECOMENDADO -->
-      <div class="kpi-card">
-        <div class="kpi-icon icon-timer">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <polyline points="12 6 12 12 16 14"></polyline>
-          </svg>
+    <router-outlet [routerOutletData]="pantallaSimulador"></router-outlet>
+    @if (mostrarResumen()) {
+      <header class="dashboard-header">
+        <div>
+          <h1>Planificación de riego</h1>
+          <p class="dashboard-purpose">
+            Estima el caudal, el volumen, la duración y el costo de un turno de riego.
+          </p>
+          <p class="dashboard-property">
+            Predio <strong>{{ nombrePredio || 'Sin nombre' }}</strong>
+          </p>
         </div>
-        <div class="kpi-data">
-          <div style="display: flex; align-items: center;">
-            <span class="label">Duración del Riego</span>
-            <app-info-tooltip 
-              posicion="bottom"
-              titulo="Tiempo de Apertura de Compuerta" 
-              texto="Horas continuas que debes dejar abierta la compuerta de la acequia matriz para regar todo el predio sin saturar ni secar la tierra."
-              ejemplo="1h 01m continuas de riego">
-            </app-info-tooltip>
+        <div class="header-actions">
+          <a class="dashboard-button button-primary" routerLink="/dashboard/simulador"
+            ><app-dashboard-icon nombre="simulador" /> Abrir simulador</a
+          >
+          <button type="button" class="dashboard-button" (click)="abrirModalAgenda()">
+            <app-dashboard-icon nombre="agenda" /> Agenda de reparto
+          </button>
+          <button type="button" class="dashboard-button" (click)="abrirDetalle('orden')">
+            <app-dashboard-icon nombre="orden" /> Vista previa de la orden
+          </button>
+        </div>
+      </header>
+      <ng-container *ngTemplateOutlet="indicadores"></ng-container>
+
+      <section class="dashboard-section" aria-labelledby="condiciones-heading">
+        <header class="section-heading">
+          <h2 id="condiciones-heading">Condiciones de riego</h2>
+          <button type="button" class="dashboard-button" (click)="abrirModalIncidencia()">
+            <app-dashboard-icon nombre="aviso" />
+            Registrar incidencia
+            <span *ngIf="incidenciasReportadas.length">({{ incidenciasReportadas.length }})</span>
+          </button>
+        </header>
+        <div class="conditions-grid">
+          <!-- SEMÁFORO DE DIAGNÓSTICO HIDRÁULICO EN TIEMPO REAL -->
+          <div
+            class="hydraulic-diagnostic-banner"
+            [ngClass]="'status-' + diagnosticoHidraulico.nivel"
+          >
+            <div class="diag-icon">
+              <app-dashboard-icon
+                [nombre]="diagnosticoHidraulico.nivel === 'ok' ? 'estado' : 'aviso'"
+              />
+            </div>
+            <div class="diag-content">
+              <div class="diag-header">
+                <strong>{{ diagnosticoHidraulico.titulo }}</strong>
+                <span class="diag-pill">Velocidad: {{ velocidadAgua }} m/s</span>
+              </div>
+              <button
+                type="button"
+                class="dashboard-button"
+                aria-haspopup="dialog"
+                (click)="abrirDetalle('diagnostico')"
+              >
+                Ver diagnóstico
+              </button>
+            </div>
           </div>
-          <span class="value text-accent">{{ horasTurno }}h {{ minutosTurno }}m</span>
-          <small>{{ tiempoPorCuartelStr }}</small>
-        </div>
-      </div>
 
-      <!-- KPI 2: CAUDAL EN ACEQUIA -->
-      <div class="kpi-card">
-        <div class="kpi-icon icon-flow">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M2 12h20M2 6h20M2 18h20"></path>
-          </svg>
+          <section class="weather-advisor-bar" aria-labelledby="clima-heading">
+            <div class="condition-heading">
+              <h3 id="clima-heading">Pronóstico agrícola</h3>
+              <a class="dashboard-button" routerLink="/dashboard/clima">Ver pronóstico</a>
+            </div>
+            <p *ngIf="climaService.enCurso()" role="status">Cargando pronóstico…</p>
+            <p *ngIf="climaService.mensajeError()">{{ climaService.mensajeError() }}</p>
+            <p *ngIf="climaService.datos()?.current as clima">
+              <strong>{{ clima['temperature_2m'] }} °C</strong> · Lluvia hoy y mañana:
+              {{ climaService.lluviaHoyManana | number }} mm
+            </p>
+            <small *ngIf="climaService.ajusteActivo()">Ajuste activo en la simulación</small>
+          </section>
         </div>
-        <div class="kpi-data">
-          <div style="display: flex; align-items: center;">
-            <span class="label">Agua que Entra</span>
-            <app-info-tooltip 
-              posicion="bottom"
-              titulo="Aforo Instantáneo (Manning)" 
-              texto="Cantidad de litros de agua por segundo (L/s) que entran por tu canal matriz según su ancho, altura de agua (tirante), pendiente y material."
-              ejemplo="283 L/s equivalen a 0.28 m³ por segundo">
-            </app-info-tooltip>
+        <div class="savings-impact-bar">
+          <div class="savings-title">
+            <h3>Ahorro teórico</h3>
+            <button
+              type="button"
+              class="dashboard-button"
+              aria-haspopup="dialog"
+              (click)="abrirDetalle('ahorro')"
+            >
+              Ver cálculo
+            </button>
           </div>
-          <span class="value text-blue">{{ caudalLps }} <small>L/s</small></span>
-          <small>{{ caudalM3s }} m³/segundo</small>
-        </div>
-      </div>
-
-      <!-- KPI 3: VOLUMEN OBJETIVO -->
-      <div class="kpi-card">
-        <div class="kpi-icon icon-water">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
-          </svg>
-        </div>
-        <div class="kpi-data">
-          <div style="display: flex; align-items: center;">
-            <span class="label">Agua Total Necesaria</span>
-            <app-info-tooltip 
-              posicion="bottom"
-              titulo="Demanda Total de Agua" 
-              texto="Metros cúbicos (m³) totales de agua que requiere la plantación en toda la superficie del predio para cumplir su necesidad agronómica."
-              ejemplo="1.040 m³ = 1.040.000 litros totales">
-            </app-info-tooltip>
-          </div>
-          <span class="value">{{ volumenObjetivoM3 | number }} <small>m³</small></span>
-          <small>{{ superficieHa }} Ha ({{ numCuarteles }} cuarteles)</small>
-        </div>
-      </div>
-
-      <!-- KPI 4: COSTO ESTIMADO -->
-      <div class="kpi-card">
-        <div class="kpi-icon icon-cost">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="12" y1="1" x2="12" y2="23"></line>
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-          </svg>
-        </div>
-        <div class="kpi-data">
-          <div style="display: flex; align-items: center;">
-            <span class="label">Valor del Turno</span>
-            <app-info-tooltip 
-              posicion="bottom"
-              titulo="Liquidación Económica del Turno" 
-              texto="Valor monetario en Pesos Chilenos ($ CLP) que corresponde al volumen de agua asignada multiplicado por el precio por m³ configurado."
-              ejemplo="1.040 m³ × $22 CLP = $22.880 CLP">
-            </app-info-tooltip>
-          </div>
-          <span class="value">${{ costoTotalCLP | number }}</span>
-          <small>${{ tarifaM3CLP }} / m³ agua</small>
-        </div>
-      </div>
-    </header>
-
-    <!-- SEMÁFORO DE DIAGNÓSTICO HIDRÁULICO EN TIEMPO REAL -->
-    <div class="hydraulic-diagnostic-banner" [ngClass]="'status-' + diagnosticoHidraulico.nivel">
-      <div class="diag-icon">
-        <span *ngIf="diagnosticoHidraulico.nivel === 'ok'">✅</span>
-        <span *ngIf="diagnosticoHidraulico.nivel === 'warning'">⚠️</span>
-        <span *ngIf="diagnosticoHidraulico.nivel === 'danger'">🚨</span>
-      </div>
-      <div class="diag-content">
-        <div class="diag-header">
-          <strong>{{ diagnosticoHidraulico.titulo }}</strong>
-          <span class="diag-pill">Velocidad: {{ velocidadAgua }} m/s</span>
-        </div>
-        <p>{{ diagnosticoHidraulico.mensaje }} <em>{{ diagnosticoHidraulico.accionRecomendada }}</em></p>
-      </div>
-    </div>
-
-    <!-- ASESOR METEOROLÓGICO EN TIEMPO REAL (OPEN-METEO) + BOTÓN DE AJUSTE -->
-    <div class="weather-advisor-bar" *ngIf="climaActual">
-      <div class="weather-zone-selector">
-        <span class="weather-badge">🛰️ Clima en Vivo</span>
-        <select [(ngModel)]="zonaClimaSeleccionada" (change)="consultarClimaZona()" aria-label="Seleccionar comuna agrícola">
-          <optgroup *ngFor="let grupo of zonasClimaAgrupadas" [label]="'📍 ' + grupo.provincia">
-            <option *ngFor="let z of grupo.zonas" [value]="z.id">{{ z.nombre }}</option>
-          </optgroup>
-        </select>
-      </div>
-
-      <div class="weather-metrics">
-        <span class="w-item" title="Temperatura actual y máxima esperada hoy">
-          🌡️ <strong>{{ climaActual.temp }}°C</strong> <small>(Máx {{ climaActual.tempMax }}°C)</small>
-        </span>
-        <span class="w-item" title="Humedad relativa del aire">
-          💧 Humedad: <strong>{{ climaActual.humedad }}%</strong>
-        </span>
-        <span class="w-item" title="Evapotranspiración de referencia según estándar FAO-56">
-          ☀️ Evaporación (ETo): <strong>{{ climaActual.et0Hoy }} mm/día</strong>
-        </span>
-        <span class="w-item" title="Lluvia acumulada pronosticada para hoy y mañana">
-          🌧️ Lluvia 48h: <strong>{{ climaActual.lluvia48h }} mm</strong>
-        </span>
-      </div>
-
-      <div class="weather-actions-group">
-        <div class="weather-recommendation" 
-             [class.rain-stop]="climaActual.factorAjusteSugerido === 0"
-             [class.heat-alert]="climaActual.factorAjusteSugerido > 1">
-          <ng-container *ngIf="climaActual.factorAjusteSugerido === 0">
-            🌧️ <strong>Lluvia fuerte:</strong> Postergar riego (ahorro 100%).
-          </ng-container>
-          <ng-container *ngIf="climaActual.factorAjusteSugerido === 0.6">
-            🌦️ <strong>Lluvia moderada:</strong> Reducir duración un 40%.
-          </ng-container>
-          <ng-container *ngIf="climaActual.factorAjusteSugerido > 1">
-            🔥 <strong>Calor extremo:</strong> Sumar +15% de tiempo.
-          </ng-container>
-          <ng-container *ngIf="climaActual.factorAjusteSugerido === 1">
-            ✅ <strong>Clima estable:</strong> Mantener tiempo normal.
-          </ng-container>
-        </div>
-
-        <button 
-          *ngIf="climaActual.factorAjusteSugerido !== 1"
-          type="button" 
-          class="btn-apply-weather"
-          [class.active]="ajusteClimaticoAplicado"
-          (click)="toggleAjusteClimatico()">
-          {{ ajusteClimaticoAplicado ? '✓ Ajuste Aplicado (Quitar)' : 'Aplicar Ajuste al Turno' }}
-        </button>
-      </div>
-    </div>
-
-    <!-- TARJETA DE IMPACTO Y AHORRO HÍDRICO (TRADICIONAL VS FLUMEN) -->
-    <div class="savings-impact-bar">
-      <div class="savings-title">
-        <span class="savings-badge">💧 Eficiencia Hídrica</span>
-        <strong>Ahorro estimado frente a riego tradicional sin aforo:</strong>
-      </div>
-      <div class="savings-metrics">
-        <div class="s-box">
-          <span>Riego Tradicional ("al ojo")</span>
-          <strong class="text-muted-strike">{{ volumenTradicionalM3 | number }} m³</strong>
-        </div>
-        <div class="s-arrow">➔</div>
-        <div class="s-box">
-          <span>Con Flumen (Aforado)</span>
-          <strong class="text-leaf">{{ volumenObjetivoM3 | number }} m³</strong>
-        </div>
-        <div class="s-highlight">
-          <span>Agua Recuperada: <strong>+{{ ahorroTurnoM3 | number }} m³</strong></span>
-          <span>Ahorro Directo: <strong>${{ ahorroTurnoCLP | number }} CLP / turno</strong></span>
-        </div>
-      </div>
-    </div>
-
-    <div *ngIf="mensajeAlerta" class="alert-toast">
-      {{ mensajeAlerta }}
-    </div>
-
-    <!-- ============================================================
-         VISTA SIMPLIFICADA PARA AGRICULTOR (MODO CAMPO 3 PASOS)
-         ============================================================ -->
-    <section class="field-easy-wizard" *ngIf="modoInterfaz === 'campo'">
-      <!-- PASO 1: ELEGIR CULTIVO CON BOTONES GRANDES -->
-      <div class="wizard-step-card">
-        <div class="step-badge">PASO 1 DE 3</div>
-        <h3>🌱 ¿Qué tienes plantado en este potrero?</h3>
-        <p class="step-help">Toca el dibujo de tu plantación o búscala en la lista:</p>
-
-        <div class="quick-crops-grid">
-          <button type="button" class="crop-tile" [class.selected]="cultivoKey === 'palto'" (click)="seleccionarCultivoRapido('palto')">
-            <span class="tile-emoji">🥑</span>
-            <strong>Palto Hass</strong>
-          </button>
-          <button type="button" class="crop-tile" [class.selected]="cultivoKey === 'cerezo'" (click)="seleccionarCultivoRapido('cerezo')">
-            <span class="tile-emoji">🍒</span>
-            <strong>Cerezo</strong>
-          </button>
-          <button type="button" class="crop-tile" [class.selected]="cultivoKey === 'nogal'" (click)="seleccionarCultivoRapido('nogal')">
-            <span class="tile-emoji">🌰</span>
-            <strong>Nogal</strong>
-          </button>
-          <button type="button" class="crop-tile" [class.selected]="cultivoKey === 'uva_mesa'" (click)="seleccionarCultivoRapido('uva_mesa')">
-            <span class="tile-emoji">🍇</span>
-            <strong>Parronal / Uva</strong>
-          </button>
-          <button type="button" class="crop-tile" [class.selected]="cultivoKey === 'tomate'" (click)="seleccionarCultivoRapido('tomate')">
-            <span class="tile-emoji">🍅</span>
-            <strong>Tomate</strong>
-          </button>
-          <button type="button" class="crop-tile" [class.selected]="cultivoKey === 'choclo'" (click)="seleccionarCultivoRapido('choclo')">
-            <span class="tile-emoji">🌽</span>
-            <strong>Choclo / Maíz</strong>
-          </button>
-          <button type="button" class="crop-tile" [class.selected]="cultivoKey === 'papa'" (click)="seleccionarCultivoRapido('papa')">
-            <span class="tile-emoji">🥔</span>
-            <strong>Papa</strong>
-          </button>
-          <button type="button" class="crop-tile" [class.selected]="cultivoKey === 'lechuga'" (click)="seleccionarCultivoRapido('lechuga')">
-            <span class="tile-emoji">🥬</span>
-            <strong>Hortalizas Hoja</strong>
-          </button>
-        </div>
-
-        <div class="easy-select-row">
-          <label for="easy-crop-select">O elige otro cultivo de la lista completa:</label>
-          <select id="easy-crop-select" [(ngModel)]="cultivoKey" (change)="recalcular()">
-            <option *ngFor="let item of cultivos | keyvalue" [value]="item.key">
-              {{ item.value.icono }} {{ item.value.nombre }}
-            </option>
-          </select>
-        </div>
-      </div>
-
-      <!-- PASO 2: TAMAÑO DEL TERRENO EN HECTÁREAS O CUADRAS -->
-      <div class="wizard-step-card">
-        <div class="step-badge">PASO 2 DE 3</div>
-        <h3>📏 ¿De qué porte es el terreno que vas a regar?</h3>
-        <p class="step-help">Puedes elegir en <strong>Hectáreas</strong> o en <strong>Cuadras</strong> chilenas:</p>
-
-        <div class="unit-switcher">
-          <button type="button" [class.active]="unidadSuperficieCampo === 'ha'" (click)="ajustarSuperficieCampo(valorSuperficieCampo, 'ha')">
-            Medir en Hectáreas (Ha)
-          </button>
-          <button type="button" [class.active]="unidadSuperficieCampo === 'cuadras'" (click)="ajustarSuperficieCampo(valorSuperficieCampo, 'cuadras')">
-            Medir en Cuadras (1 cuadra = 1,56 Ha)
-          </button>
-        </div>
-
-        <div class="quick-size-buttons">
-          <button type="button" (click)="ajustarSuperficieCampo(0.5, unidadSuperficieCampo)">
-            ½ {{ unidadSuperficieCampo === 'ha' ? 'Hectárea' : 'Cuadra' }}
-          </button>
-          <button type="button" (click)="ajustarSuperficieCampo(1, unidadSuperficieCampo)">
-            1 {{ unidadSuperficieCampo === 'ha' ? 'Hectárea' : 'Cuadra' }}
-          </button>
-          <button type="button" (click)="ajustarSuperficieCampo(2, unidadSuperficieCampo)">
-            2 {{ unidadSuperficieCampo === 'ha' ? 'Hectáreas' : 'Cuadras' }}
-          </button>
-          <button type="button" (click)="ajustarSuperficieCampo(5, unidadSuperficieCampo)">
-            5 {{ unidadSuperficieCampo === 'ha' ? 'Hectáreas' : 'Cuadras' }}
-          </button>
-        </div>
-
-        <div class="easy-number-input">
-          <label>O escribe la cantidad exacta:</label>
-          <div class="input-with-unit">
-            <input 
-              type="number" 
-              step="0.5" 
-              min="0.1" 
-              [(ngModel)]="valorSuperficieCampo" 
-              (input)="ajustarSuperficieCampo(valorSuperficieCampo, unidadSuperficieCampo)" 
-            />
-            <span>{{ unidadSuperficieCampo === 'ha' ? 'Hectáreas' : 'Cuadras' }} (= {{ superficieHa }} Ha)</span>
+          <div class="savings-metrics">
+            <div class="s-box">
+              <span>Riego sin aforo</span>
+              <strong class="text-muted-strike">{{ volumenTradicionalM3 | number }} m³</strong>
+            </div>
+            <div class="s-arrow">➔</div>
+            <div class="s-box">
+              <span>Riego aforado</span>
+              <strong class="text-leaf">{{ volumenObjetivoM3 | number }} m³</strong>
+            </div>
+            <div class="s-highlight">
+              <span
+                >Diferencia de volumen: <strong>+{{ ahorroTurnoM3 | number }} m³</strong></span
+              >
+              <span
+                >Diferencia de costo:
+                <strong>${{ ahorroTurnoCLP | number }} CLP / turno</strong></span
+              >
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- PASO 3: INSTRUCCIÓN CLARA Y ACCIONES EN UN TOQUE -->
-      <div class="wizard-step-card result-highlight-card">
-        <div class="step-badge badge-green">PASO 3 DE 3 • TU INSTRUCCIÓN DE RIEGO</div>
-        <h3>⏱️ Abre tu compuerta durante:</h3>
-
-        <div class="giant-time-box">
-          <span class="giant-time">{{ horasTurno }} horas y {{ minutosTurno }} minutos</span>
-          <span class="giant-sub">Para regar {{ superficieHa }} Ha de {{ cultivoActual.nombre }} ({{ tiempoPorCuartelStr }})</span>
-        </div>
-
-        <div class="easy-summary-pills">
-          <div class="e-pill">💧 Agua que usarás: <strong>{{ volumenObjetivoM3 | number }} m³</strong></div>
-          <div class="e-pill">💰 Valor estimado: <strong>${{ costoTotalCLP | number }} CLP</strong></div>
-          <div class="e-pill" *ngIf="climaActual">
-            🌤️ Clima hoy: <strong>{{ climaActual.temp }}°C (Lluvia 48h: {{ climaActual.lluvia48h }} mm)</strong>
-          </div>
-        </div>
-
-        <div class="wizard-action-buttons">
-          <button type="button" class="btn-voice-read" (click)="escucharInstruccionVoz()">
-            🔊 Escuchar Instrucción en Voz Alta
-          </button>
-
-          <button type="button" class="btn-whatsapp-send" (click)="enviarOrdenWhatsApp()">
-            📲 Enviar Orden por WhatsApp al Celador
-          </button>
-
-          <button type="button" class="btn-save-easy" (click)="guardarTurnoActual()" [disabled]="guardando">
-            💾 {{ guardando ? 'Guardando...' : 'Guardar este Turno en mi Historial' }}
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============================================================
-         VISTA TÉCNICA COMPLETA: INSPECTOR + CROQUIS CAD
-         ============================================================ -->
-    <div class="work-split" *ngIf="modoInterfaz === 'tecnico'">
-      <app-inspector-panel
-        [nombrePredio]="nombrePredio"
-        [anchoM]="parcelaAnchoM"
-        [largoM]="parcelaLargoM"
-        [superficieHa]="superficieHa"
-        [numCuarteles]="numCuarteles"
-        [cultivoKey]="cultivoKey"
-        [ubicacionCanal]="ubicacionCanal"
-        [anchoBase]="anchoBase"
-        [tiranteCm]="tiranteCm"
-        [pendientePorc]="pendientePorc"
-        [tarifaM3CLP]="tarifaM3CLP"
-        [rugosidadManning]="rugosidadManning"
-        [guardando]="guardando"
-        (cambioParametros)="onCambioParametros($event)"
-        (agregarCanaleta)="onAgregarCanaleta()"
-        (conmutarOrientacion)="onConmutarOrientacion()"
-        (guardarTurno)="guardarTurnoActual()"
-      ></app-inspector-panel>
-
-      <app-cad-canvas
-        [anchoM]="parcelaAnchoM"
-        [largoM]="parcelaLargoM"
-        [superficieHa]="superficieHa"
-        [pendientePorc]="pendientePorc"
-        [caudalLps]="caudalLps"
-        [rugosidadManning]="rugosidadManning"
-        [cultivo]="cultivoActual"
-        [canaletas]="canaletas"
-        [ubicacionCanal]="ubicacionCanal"
-        [orientacionRegaderas]="orientacionRegaderas"
-        [posicionCanalMatriz]="posicionCanalMatriz"
-        [numCuarteles]="numCuarteles"
-        (posicionCanalMatrizChange)="posicionCanalMatriz = $event"
-        (canaletasChange)="onCanaletasChange($event)"
-        (dimensionesChange)="onDimensionesChange($event)"
-        (eliminarCanaleta)="onEliminarCanaletaChild($event)"
-      ></app-cad-canvas>
-    </div>
-
-    <!-- HISTORIAL -->
-    <app-turnos-history
-      [historial]="historial"
-      (eliminarRegistro)="eliminarRegistro($event)"
-    ></app-turnos-history>
+      <app-turnos-history
+        [historial]="historial"
+        [cargando]="cargandoHistorial"
+        [error]="errorHistorial"
+        (reintentar)="cargarHistorial()"
+        (exportar)="exportarAExcel()"
+        (verDetalle)="verTurnoGuardado($event)"
+        (eliminarRegistro)="eliminarRegistro($event)"
+      ></app-turnos-history>
+    }
   </main>
 
-  <!-- MODAL DE AGENDA DE REPARTO Y CONTROL DE CAUDAL MÁXIMO -->
-  <div class="modal-overlay" *ngIf="mostrarModalAgenda" (click)="cerrarModalAgenda()">
+  <dialog
+    appDashboardModal
+    class="modal-overlay"
+    *ngIf="mostrarModalAgenda"
+    aria-labelledby="agenda-heading"
+    (click)="cerrarModalAgenda()"
+    (cancel)="$event.preventDefault(); cerrarModalAgenda()"
+  >
     <div class="modal-card modal-agenda" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <div class="header-title">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
             <line x1="16" y1="2" x2="16" y2="6"></line>
             <line x1="8" y1="2" x2="8" y2="6"></line>
             <line x1="3" y1="10" x2="21" y2="10"></line>
           </svg>
-          <h3>Agenda de Reparto & Control de Canal Matriz</h3>
+          <h2 id="agenda-heading">Agenda de reparto</h2>
         </div>
-        <button type="button" class="btn-close" (click)="cerrarModalAgenda()">&times;</button>
+        <button
+          type="button"
+          class="btn-close"
+          aria-label="Cerrar ventana"
+          (click)="cerrarModalAgenda()"
+        >
+          &times;
+        </button>
       </div>
 
       <div class="modal-body">
         <div class="agenda-capacity-bar" [class.conflict]="analisisConflictosCanal.hayConflicto">
           <div class="cap-input">
-            <label>Capacidad Máxima Canal Matriz (L/s):</label>
-            <input type="number" [(ngModel)]="capacidadMaximaCanalLps" min="50" max="5000" />
+            <label for="agenda-capacidad">Capacidad del canal (L/s)</label>
+            <input
+              id="agenda-capacidad"
+              type="number"
+              [(ngModel)]="capacidadMaximaCanalLps"
+              min="50"
+              max="5000"
+            />
           </div>
           <div class="cap-status">
             <ng-container *ngIf="analisisConflictosCanal.hayConflicto">
-              🚨 <strong>Sobrecarga detectada ({{ analisisConflictosCanal.picoCaudalLps }} L/s)</strong> en franja {{ analisisConflictosCanal.franjaCritica }}.
+              🚨
+              <strong
+                >Sobrecarga detectada ({{ analisisConflictosCanal.picoCaudalLps }} L/s)</strong
+              >
+              en franja {{ analisisConflictosCanal.franjaCritica }}.
             </ng-container>
             <ng-container *ngIf="!analisisConflictosCanal.hayConflicto">
-              ✅ <strong>Sin traslapes críticos:</strong> Pico máximo simultáneo de {{ analisisConflictosCanal.picoCaudalLps }} L/s.
+              ✅ <strong>Sin traslapes críticos:</strong> Pico máximo simultáneo de
+              {{ analisisConflictosCanal.picoCaudalLps }} L/s.
             </ng-container>
           </div>
         </div>
 
         <div class="agenda-add-grid">
-          <input type="text" [(ngModel)]="nuevoBloqueAgenda.predio" placeholder="Nombre Predio / Regante" />
-          <input type="time" [(ngModel)]="nuevoBloqueAgenda.horaInicio" title="Hora de apertura" />
-          <input type="number" [(ngModel)]="nuevoBloqueAgenda.caudalSolicitadoLps" placeholder="L/s" title="Caudal en L/s" />
-          <input type="number" step="0.5" [(ngModel)]="nuevoBloqueAgenda.duracionHoras" placeholder="Horas" title="Duración en horas" />
-          <button type="button" class="btn-add-slot" (click)="agregarBloqueAgenda()">+ Agendar</button>
+          <input
+            type="text"
+            [(ngModel)]="nuevoBloqueAgenda.predio"
+            placeholder="Predio o regante"
+            aria-label="Predio o regante"
+          />
+          <input
+            type="time"
+            [(ngModel)]="nuevoBloqueAgenda.horaInicio"
+            aria-label="Hora de apertura"
+          />
+          <input
+            type="number"
+            [(ngModel)]="nuevoBloqueAgenda.caudalSolicitadoLps"
+            placeholder="L/s"
+            aria-label="Caudal en litros por segundo"
+          />
+          <input
+            type="number"
+            step="0.5"
+            [(ngModel)]="nuevoBloqueAgenda.duracionHoras"
+            placeholder="Horas"
+            aria-label="Duración en horas"
+          />
+          <button type="button" class="btn-add-slot" (click)="agregarBloqueAgenda()">
+            + Agendar
+          </button>
         </div>
+        <p *ngIf="errorAgenda" role="alert">{{ errorAgenda }}</p>
 
         <div class="agenda-list">
           <div class="agenda-item" *ngFor="let t of agendaTurnos">
@@ -576,7 +418,14 @@
               <strong>{{ t.predio }}</strong>
               <small>Caudal: {{ t.caudalLps }} L/s &bull; Duración: {{ t.duracionHoras }}h</small>
             </div>
-            <button type="button" class="btn-del-slot" (click)="eliminarBloqueAgenda(t.id)" title="Quitar turno">&times;</button>
+            <button
+              type="button"
+              class="btn-del-slot"
+              (click)="eliminarBloqueAgenda(t.id)"
+              title="Quitar turno"
+            >
+              &times;
+            </button>
           </div>
         </div>
       </div>
@@ -585,22 +434,35 @@
         <button type="button" class="btn-save-config" (click)="cerrarModalAgenda()">Listo</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <!-- MODAL DE AVISO DE PROBLEMA EN EL CANAL (CRITERIO CNR) -->
-  <div class="modal-overlay" *ngIf="mostrarModalIncidencia" (click)="cerrarModalIncidencia()">
+  <dialog
+    appDashboardModal
+    class="modal-overlay"
+    *ngIf="mostrarModalIncidencia"
+    aria-labelledby="incidencia-heading"
+    (click)="cerrarModalIncidencia()"
+    (cancel)="$event.preventDefault(); cerrarModalIncidencia()"
+  >
     <div class="modal-card" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <div class="header-title">
-          <h3>🚨 Avisar Problema en el Canal</h3>
+          <h2 id="incidencia-heading">Incidencia en el canal</h2>
         </div>
-        <button type="button" class="btn-close" (click)="cerrarModalIncidencia()">&times;</button>
+        <button
+          type="button"
+          class="btn-close"
+          aria-label="Cerrar ventana"
+          (click)="cerrarModalIncidencia()"
+        >
+          &times;
+        </button>
       </div>
 
       <div class="modal-body">
         <div class="config-field">
-          <label>¿Qué ocurre en la acequia o compuerta?</label>
-          <select [(ngModel)]="incidenciaCanal.tipo">
+          <label for="incidencia-tipo">Tipo de incidencia</label>
+          <select id="incidencia-tipo" [(ngModel)]="incidenciaCanal.tipo">
             <option value="compuerta_trancada">🔒 Compuerta trancada o dañada</option>
             <option value="canal_obstruido">🌿 Canal tapado con ramas, basura o barro</option>
             <option value="sin_agua">🏜️ Canal viene seco / no llega agua</option>
@@ -610,13 +472,19 @@
 
         <div class="config-field">
           <label>Detalle o ubicación (opcional)</label>
-          <input type="text" [(ngModel)]="incidenciaCanal.descripcion" placeholder="Ej: Puente camino vecinal, marco N° 4" />
+          <input
+            type="text"
+            [(ngModel)]="incidenciaCanal.descripcion"
+            placeholder="Ej: Puente camino vecinal, marco N° 4"
+          />
         </div>
 
         <div class="incidencias-historial" *ngIf="incidenciasReportadas.length > 0">
           <strong>Últimos avisos enviados hoy:</strong>
           <div class="inc-item" *ngFor="let inc of incidenciasReportadas">
-            <span>🕒 {{ inc.fecha }} - <strong>{{ inc.tipoEtiqueta }}</strong> ({{ inc.predio }})</span>
+            <span
+              >🕒 {{ inc.fecha }} - <strong>{{ inc.tipoEtiqueta }}</strong> ({{ inc.predio }})</span
+            >
             <small>{{ inc.descripcion }}</small>
           </div>
         </div>
@@ -624,60 +492,97 @@
 
       <div class="modal-footer">
         <button type="button" class="btn-cancel" (click)="cerrarModalIncidencia()">Cerrar</button>
-        <button type="button" class="btn-save-config" (click)="registrarIncidenciaCanal()">Enviar Aviso al Celador</button>
+        <button type="button" class="btn-save-config" (click)="registrarIncidenciaCanal()">
+          Registrar aviso en el panel
+        </button>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <!-- MODAL DE CONFIGURACIÓN DE USUARIO CON TOOLTIPS -->
-  <div class="modal-overlay" *ngIf="mostrarModalConfig" (click)="cerrarModalConfig()">
+  <dialog
+    appDashboardModal
+    class="modal-overlay"
+    *ngIf="mostrarModalConfig"
+    aria-labelledby="perfil-heading"
+    (click)="cerrarModalConfig()"
+    (cancel)="$event.preventDefault(); cerrarModalConfig()"
+  >
     <div class="modal-card" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <div class="header-title">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"
+            ></path>
           </svg>
-          <h3>Perfil del Regante & Parámetros</h3>
+          <h2 id="perfil-heading">Perfil y tarifa</h2>
         </div>
-        <button type="button" class="btn-close" (click)="cerrarModalConfig()">&times;</button>
+        <button
+          type="button"
+          class="btn-close"
+          aria-label="Cerrar ventana"
+          (click)="cerrarModalConfig()"
+        >
+          &times;
+        </button>
       </div>
 
       <div class="modal-body">
         <div class="config-field">
-          <label>
+          <label for="perfil-nombre">
             Nombre del Regante / Razón Social
-            <app-info-tooltip 
-              titulo="Titular de Derechos de Agua" 
-              texto="Nombre de la persona o sociedad agrícola que aparecerá firmando en la Orden de Compuerta impresa." 
-              ejemplo="Agrícola Santa María Ltda.">
+            <app-info-tooltip
+              titulo="Titular de Derechos de Agua"
+              texto="Nombre de la persona o sociedad agrícola que aparecerá firmando en la Orden de Compuerta impresa."
+              ejemplo="Agrícola Santa María Ltda."
+            >
             </app-info-tooltip>
           </label>
-          <input type="text" [(ngModel)]="usuarioEdit.nombre" placeholder="Nombre completo" />
+          <input
+            id="perfil-nombre"
+            type="text"
+            [(ngModel)]="usuarioEdit.nombre"
+            placeholder="Nombre completo"
+          />
         </div>
 
         <div class="config-field">
-          <label>
+          <label for="perfil-correo">
             Correo Electrónico
-            <app-info-tooltip 
-              titulo="Correo de Notificación" 
-              texto="Dirección vinculada a tu cuenta para respaldar y consultar tus registros históricos." 
-              ejemplo="regante@campo.cl">
+            <app-info-tooltip
+              titulo="Correo de Notificación"
+              texto="Dirección vinculada a tu cuenta para respaldar y consultar tus registros históricos."
+              ejemplo="regante@campo.cl"
+            >
             </app-info-tooltip>
           </label>
-          <input type="email" [(ngModel)]="usuarioEdit.correo" placeholder="correo@ejemplo.com" />
+          <input
+            id="perfil-correo"
+            type="email"
+            [(ngModel)]="usuarioEdit.correo"
+            placeholder="correo@ejemplo.com"
+          />
         </div>
 
         <div class="config-field">
-          <label>
+          <label for="perfil-ocupacion">
             Rol Agrícola / Ocupación
-            <app-info-tooltip 
-              titulo="Perfil Operativo" 
-              texto="Define tu responsabilidad dentro de la gestión del canal para rotular los reportes generados." 
-              ejemplo="Agricultor Particular o Celador de Compuerta">
+            <app-info-tooltip
+              titulo="Perfil Operativo"
+              texto="Define tu responsabilidad dentro de la gestión del canal para rotular los reportes generados."
+              ejemplo="Agricultor Particular o Celador de Compuerta"
+            >
             </app-info-tooltip>
           </label>
-          <select [(ngModel)]="usuarioEdit.ocupacion">
+          <select id="perfil-ocupacion" [(ngModel)]="usuarioEdit.ocupacion">
             <option value="agricultor_particular">Agricultor / Regante Particular</option>
             <option value="profesional_agronomo">Técnico Agrícola / Ingeniero Agrónomo</option>
             <option value="asociacion_canalistas">Administrador / Asociación de Canalistas</option>
@@ -686,34 +591,846 @@
         </div>
 
         <div class="config-field">
-          <label>
+          <label for="perfil-asociacion">
             Asociación de Canalistas / Junta de Vigilancia
-            <app-info-tooltip 
-              titulo="Organización de Usuarios de Agua" 
-              texto="Nombre del canal matriz, junta de vigilancia o comunidad de aguas que administra tu turno." 
-              ejemplo="Asociación Canalistas del Maipo">
+            <app-info-tooltip
+              titulo="Organización de Usuarios de Agua"
+              texto="Nombre del canal matriz, junta de vigilancia o comunidad de aguas que administra tu turno."
+              ejemplo="Asociación Canalistas del Maipo"
+            >
             </app-info-tooltip>
           </label>
-          <input type="text" [(ngModel)]="usuarioEdit.asociacion" placeholder="Ej: Canalistas del Maipo / Aconcagua" />
+          <input
+            id="perfil-asociacion"
+            type="text"
+            [(ngModel)]="usuarioEdit.asociacion"
+            placeholder="Ej: Canalistas del Maipo / Aconcagua"
+          />
         </div>
 
         <div class="config-field">
-          <label>
+          <label for="perfil-tarifa">
             Tarifa Predeterminada ($ CLP/m³)
-            <app-info-tooltip 
-              titulo="Valor Unitario del Agua" 
-              texto="Costo fijo en pesos chilenos por cada metro cúbico asignado. Se multiplica automáticamente por el volumen de tu turno." 
-              ejemplo="$22 CLP por m³">
+            <app-info-tooltip
+              titulo="Valor Unitario del Agua"
+              texto="Costo fijo en pesos chilenos por cada metro cúbico asignado. Se multiplica automáticamente por el volumen de tu turno."
+              ejemplo="$22 CLP por m³"
+            >
             </app-info-tooltip>
           </label>
-          <input type="number" [(ngModel)]="tarifaM3CLP" (input)="recalcular()" />
+          <input id="perfil-tarifa" type="number" min="0" [(ngModel)]="usuarioEdit.tarifaM3CLP" />
+          <p *ngIf="errorConfig" role="alert">{{ errorConfig }}</p>
         </div>
       </div>
 
       <div class="modal-footer">
         <button type="button" class="btn-cancel" (click)="cerrarModalConfig()">Cancelar</button>
-        <button type="button" class="btn-save-config" (click)="guardarConfigUsuario()">Guardar Cambios</button>
+        <button type="button" class="btn-save-config" (click)="guardarConfigUsuario()">
+          Guardar Cambios
+        </button>
       </div>
     </div>
-  </div>
+  </dialog>
+  <dialog
+    appDashboardModal
+    class="modal-overlay"
+    *ngIf="detalleActivo as detalle"
+    aria-labelledby="detalle-heading"
+    (click)="cerrarDetalle()"
+    (cancel)="$event.preventDefault(); cerrarDetalle()"
+  >
+    <div class="modal-card modal-detail" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div class="header-title">
+          <h2 id="detalle-heading">{{ titulosDetalle[detalle] }}</h2>
+        </div>
+        <button
+          type="button"
+          class="btn-close"
+          aria-label="Cerrar ventana"
+          (click)="cerrarDetalle()"
+        >
+          &times;
+        </button>
+      </header>
+      <div class="modal-body detail-body">
+        @switch (detalle) {
+          @case ('duracion') {
+            <p>
+              Tiempo necesario para entregar el volumen objetivo con el caudal efectivo de la
+              simulación.
+            </p>
+            <dl class="detail-grid">
+              <div>
+                <dt>Duración total</dt>
+                <dd>{{ horasTurno }} h {{ minutosTurno }} min</dd>
+              </div>
+              <div>
+                <dt>Por cuartel</dt>
+                <dd>{{ tiempoPorCuartelStr }}</dd>
+              </div>
+              <div>
+                <dt>Volumen objetivo</dt>
+                <dd>{{ volumenObjetivoM3 | number }} m³</dd>
+              </div>
+              <div>
+                <dt>Caudal efectivo</dt>
+                <dd>{{ caudalLps | number }} L/s</dd>
+              </div>
+            </dl>
+            <p class="detail-note" *ngIf="volumenObjetivoM3 > 0 && tiempoTotalHoras === 0">
+              No se puede estimar la duración sin caudal. Revisa la pendiente, el tirante y las
+              compuertas abiertas.
+            </p>
+          }
+          @case ('caudal') {
+            <p>
+              La ecuación de Manning estima el caudal para la sección rectangular del canal
+              ingresado. El simulador supone canaletas equivalentes y ajusta el caudal total según
+              cuántas están abiertas.
+            </p>
+            <dl class="detail-grid">
+              <div>
+                <dt>Caudal efectivo</dt>
+                <dd>{{ caudalLps | number }} L/s</dd>
+              </div>
+              <div>
+                <dt>Caudal en m³/s</dt>
+                <dd>{{ caudalM3s | number: '1.3-3' }} m³/s</dd>
+              </div>
+              <div>
+                <dt>Ancho de la solera</dt>
+                <dd>{{ anchoBase }} m</dd>
+              </div>
+              <div>
+                <dt>Tirante de agua</dt>
+                <dd>{{ tiranteCm }} cm</dd>
+              </div>
+              <div>
+                <dt>Pendiente</dt>
+                <dd>{{ pendientePorc }} %</dd>
+              </div>
+              <div>
+                <dt>Rugosidad de Manning</dt>
+                <dd>{{ rugosidadManning }}</dd>
+              </div>
+            </dl>
+          }
+          @case ('volumen') {
+            <p>
+              El volumen base se obtiene al multiplicar la superficie en hectáreas por la lámina en
+              milímetros y por 10. Si activas el ajuste por clima, el volumen objetivo incorpora ese
+              factor.
+            </p>
+            <dl class="detail-grid">
+              <div>
+                <dt>Volumen objetivo</dt>
+                <dd>{{ volumenObjetivoM3 | number }} m³</dd>
+              </div>
+              <div>
+                <dt>Superficie</dt>
+                <dd>{{ superficieHa | number }} ha</dd>
+              </div>
+              <div>
+                <dt>Cultivo</dt>
+                <dd>{{ cultivoActual.nombre }}</dd>
+              </div>
+              <div>
+                <dt>Lámina por riego</dt>
+                <dd>{{ cultivoActual.laminaMm }} mm</dd>
+              </div>
+              <div>
+                <dt>Cuarteles</dt>
+                <dd>{{ numCuarteles }}</dd>
+              </div>
+              <div>
+                <dt>Ajuste por clima</dt>
+                <dd>{{ climaService.ajusteActivo() ? 'Aplicado' : 'Sin aplicar' }}</dd>
+              </div>
+            </dl>
+          }
+          @case ('costo') {
+            <p>
+              Referencia de pago calculada con la tarifa configurada y el volumen objetivo del
+              turno.
+            </p>
+            <dl class="detail-grid">
+              <div>
+                <dt>Costo estimado</dt>
+                <dd>${{ costoTotalCLP | number }} CLP</dd>
+              </div>
+              <div>
+                <dt>Tarifa por m³</dt>
+                <dd>${{ tarifaM3CLP | number }} CLP</dd>
+              </div>
+              <div>
+                <dt>Volumen del turno</dt>
+                <dd>{{ volumenObjetivoM3 | number }} m³</dd>
+              </div>
+            </dl>
+          }
+          @case ('diagnostico') {
+            <p>{{ diagnosticoHidraulico.mensaje }}</p>
+            <dl class="detail-grid">
+              <div>
+                <dt>Régimen de flujo</dt>
+                <dd>{{ regimen }}</dd>
+              </div>
+              <div>
+                <dt>Velocidad estimada</dt>
+                <dd>{{ velocidadAgua }} m/s</dd>
+              </div>
+              <div>
+                <dt>Número de Froude</dt>
+                <dd>{{ froude }}</dd>
+              </div>
+              <div>
+                <dt>Radio hidráulico</dt>
+                <dd>{{ radioHidraulico }} m</dd>
+              </div>
+            </dl>
+            <p class="detail-note">{{ diagnosticoHidraulico.accionRecomendada }}</p>
+          }
+          @case ('ahorro') {
+            <p>
+              La comparación usa eficiencias de referencia del 48 % para riego sin aforo y del 85 %
+              para riego aforado. El resultado cambia con el ajuste por clima y la tarifa.
+            </p>
+            <dl class="detail-grid">
+              <div>
+                <dt>Volumen sin aforo</dt>
+                <dd>{{ volumenTradicionalM3 | number }} m³</dd>
+              </div>
+              <div>
+                <dt>Volumen simulado</dt>
+                <dd>{{ volumenObjetivoM3 | number }} m³</dd>
+              </div>
+              <div>
+                <dt>Diferencia de volumen</dt>
+                <dd>{{ ahorroTurnoM3 | number }} m³</dd>
+              </div>
+              <div>
+                <dt>Diferencia de costo</dt>
+                <dd>${{ ahorroTurnoCLP | number }} CLP</dd>
+              </div>
+            </dl>
+          }
+          @case ('orden') {
+            <p>Revisa los datos del turno antes de generar el comprobante para el celador.</p>
+            <dl class="detail-grid">
+              <div>
+                <dt>Predio</dt>
+                <dd>{{ nombrePredio }}</dd>
+              </div>
+              <div>
+                <dt>Regante</dt>
+                <dd>{{ usuario.nombre }}</dd>
+              </div>
+              <div>
+                <dt>Cultivo</dt>
+                <dd>{{ cultivoActual.nombre }}</dd>
+              </div>
+              <div>
+                <dt>Superficie</dt>
+                <dd>{{ superficieHa | number }} ha</dd>
+              </div>
+              <div>
+                <dt>Duración</dt>
+                <dd>{{ horasTurno }} h {{ minutosTurno }} min</dd>
+              </div>
+              <div>
+                <dt>Caudal</dt>
+                <dd>{{ caudalLps | number }} L/s</dd>
+              </div>
+              <div>
+                <dt>Volumen</dt>
+                <dd>{{ volumenObjetivoM3 | number }} m³</dd>
+              </div>
+            </dl>
+          }
+          @case ('historial') {
+            <p>{{ turnoSeleccionado?.predio }}</p>
+            <dl class="detail-grid">
+              <div>
+                <dt>Fecha</dt>
+                <dd>{{ (turnoSeleccionado?.fecha | date: 'dd/MM/yyyy HH:mm') ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt>Cultivo</dt>
+                <dd>{{ turnoSeleccionado?.cultivo }}</dd>
+              </div>
+              <div>
+                <dt>Duración</dt>
+                <dd>{{ turnoSeleccionado?.duracion }}</dd>
+              </div>
+              <div>
+                <dt>Caudal (L/s)</dt>
+                <dd>{{ (turnoSeleccionado?.caudal | number) ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt>Volumen (m³)</dt>
+                <dd>{{ (turnoSeleccionado?.volumen | number) ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt>Costo (CLP)</dt>
+                <dd>{{ (turnoSeleccionado?.costo | number) ?? '—' }}</dd>
+              </div>
+            </dl>
+          }
+        }
+      </div>
+      <footer class="modal-footer">
+        <button type="button" class="btn-cancel" (click)="cerrarDetalle()">Cerrar</button>
+        <button
+          *ngIf="detalle === 'orden'"
+          type="button"
+          class="btn-save-config"
+          (click)="imprimirComprobanteTurno()"
+        >
+          Imprimir comprobante
+        </button>
+      </footer>
+    </div>
+  </dialog>
 </div>
+
+<ng-template #indicadores>
+  <section class="top-kpi-bar" aria-label="Resultados estimados del turno">
+    <div class="kpi-card">
+      <div class="kpi-icon icon-timer">
+        <app-dashboard-icon nombre="reloj" />
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">
+          <span class="label">Duración estimada</span>
+          <button
+            type="button"
+            class="metric-detail"
+            aria-haspopup="dialog"
+            (click)="abrirDetalle('duracion')"
+            [attr.aria-label]="'Ver detalle: ' + titulosDetalle.duracion"
+          >
+            <app-dashboard-icon nombre="detalle" />
+          </button>
+        </div>
+        <span class="value text-accent">{{ horasTurno }}h {{ minutosTurno }}m</span>
+        <small>{{ tiempoPorCuartelStr }}</small>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon icon-flow">
+        <app-dashboard-icon nombre="caudal" />
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">
+          <span class="label">Caudal efectivo</span>
+          <button
+            type="button"
+            class="metric-detail"
+            aria-haspopup="dialog"
+            (click)="abrirDetalle('caudal')"
+            [attr.aria-label]="'Ver detalle: ' + titulosDetalle.caudal"
+          >
+            <app-dashboard-icon nombre="detalle" />
+          </button>
+        </div>
+        <span class="value text-blue">{{ caudalLps }} <small>L/s</small></span>
+        <small>{{ caudalM3s }} m³/segundo</small>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon icon-water">
+        <app-dashboard-icon nombre="volumen" />
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">
+          <span class="label">Volumen objetivo</span>
+          <button
+            type="button"
+            class="metric-detail"
+            aria-haspopup="dialog"
+            (click)="abrirDetalle('volumen')"
+            [attr.aria-label]="'Ver detalle: ' + titulosDetalle.volumen"
+          >
+            <app-dashboard-icon nombre="detalle" />
+          </button>
+        </div>
+        <span class="value">{{ volumenObjetivoM3 | number }} <small>m³</small></span>
+        <small>{{ superficieHa | number: '1.0-4' }} ha ({{ numCuarteles }} cuarteles)</small>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon icon-cost">
+        <app-dashboard-icon nombre="costo" />
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">
+          <span class="label">Costo estimado</span>
+          <button
+            type="button"
+            class="metric-detail"
+            aria-haspopup="dialog"
+            (click)="abrirDetalle('costo')"
+            [attr.aria-label]="'Ver detalle: ' + titulosDetalle.costo"
+          >
+            <app-dashboard-icon nombre="detalle" />
+          </button>
+        </div>
+        <span class="value">${{ costoTotalCLP | number }}</span>
+        <small>${{ tarifaM3CLP }} / m³ agua</small>
+      </div>
+    </div>
+  </section>
+</ng-template>
+<ng-template #pantallaSimulador>
+  <div class="simulator-page">
+    <header class="dashboard-header">
+      <div>
+        <a routerLink="/dashboard" class="dashboard-back">← Volver al resumen</a>
+        <h1>Simulador de riego</h1>
+        <p>{{ nombrePredio || 'Predio sin nombre' }}</p>
+      </div>
+      <div class="header-actions" *ngIf="modoInterfaz === 'tecnico'">
+        <button
+          type="button"
+          class="dashboard-button button-primary"
+          (click)="panelComparacion.focus(); panelComparacion.scrollIntoView()"
+        >
+          <app-dashboard-icon nombre="comparar" /> Comparar escenarios
+        </button>
+        <button type="button" class="dashboard-button" (click)="abrirDetalle('orden')">
+          <app-dashboard-icon nombre="orden" /> Vista previa de la orden
+        </button>
+      </div>
+    </header>
+    @if (modoInterfaz === 'tecnico') {
+      <ng-container *ngTemplateOutlet="indicadores"></ng-container>
+    }
+    <section class="dashboard-section" id="sec-simulador" aria-labelledby="simulador-heading">
+      <header class="section-heading">
+        <h2 id="simulador-heading">
+          {{ modoInterfaz === 'campo' ? 'Guía de riego en terreno' : 'Parámetros y plano' }}
+        </h2>
+        <div class="mode-pills" role="group" aria-label="Modo del simulador">
+          <button
+            type="button"
+            [attr.aria-pressed]="modoInterfaz === 'campo'"
+            (click)="cambiarModoInterfaz('campo')"
+          >
+            Campo
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="modoInterfaz === 'tecnico'"
+            (click)="cambiarModoInterfaz('tecnico')"
+          >
+            Técnico
+          </button>
+        </div>
+      </header>
+      <div class="turno-feedback" role="status" *ngIf="modoInterfaz === 'tecnico'">
+        <div class="alert-toast" *ngIf="mensajeAlerta">
+          {{ mensajeAlerta }}
+        </div>
+      </div>
+
+      @if (modoInterfaz === 'campo') {
+        <section
+          class="campo-flujo"
+          #campoPanel
+          tabindex="-1"
+          [attr.aria-labelledby]="'campo-titulo-' + pasoCampo"
+        >
+          <ol class="campo-pasos" aria-label="Progreso del modo Campo">
+            <li [attr.aria-current]="pasoCampo === 1 ? 'step' : null"><span>1</span> Predio</li>
+            <li [attr.aria-current]="pasoCampo === 2 ? 'step' : null"><span>2</span> Canal</li>
+            <li [attr.aria-current]="pasoCampo === 3 ? 'step' : null"><span>3</span> Turno</li>
+          </ol>
+
+          @switch (pasoCampo) {
+            @case (1) {
+              <div class="campo-contenido">
+                <header>
+                  <h3 id="campo-titulo-1">Predio y cultivo</h3>
+                  <p>Indica la superficie que quieres regar en este turno.</p>
+                </header>
+                <div class="campo-cultivos" role="group" aria-label="Cultivos frecuentes">
+                  @for (clave of cultivosCampo; track clave) {
+                    <button
+                      type="button"
+                      [attr.aria-pressed]="cultivoKey === clave"
+                      (click)="seleccionarCultivoRapido(clave)"
+                    >
+                      <span aria-hidden="true">{{ cultivos[clave].icono }}</span
+                      >{{ cultivos[clave].nombre.split(' (')[0] }}
+                    </button>
+                  }
+                </div>
+                <div class="campo-campos">
+                  <label for="easy-crop-select">
+                    Cultivo
+                    <select
+                      id="easy-crop-select"
+                      [ngModel]="cultivoKey"
+                      (ngModelChange)="seleccionarCultivoRapido($event)"
+                    >
+                      @for (item of cultivos | keyvalue; track item.key) {
+                        <option [value]="item.key">{{ item.value.nombre }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label for="campo-superficie">
+                    Superficie
+                    <input
+                      id="campo-superficie"
+                      type="number"
+                      inputmode="decimal"
+                      step="any"
+                      min="0.0001"
+                      [ngModel]="valorSuperficieCampo"
+                      (ngModelChange)="ajustarSuperficieCampo($event, unidadSuperficieCampo)"
+                    />
+                  </label>
+                  <label for="campo-unidad">
+                    Unidad
+                    <select
+                      id="campo-unidad"
+                      [ngModel]="unidadSuperficieCampo"
+                      (ngModelChange)="cambiarUnidadSuperficieCampo($event)"
+                    >
+                      <option value="ha">Hectáreas (ha)</option>
+                      <option value="cuadras">Cuadras</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="campo-equivalencia">
+                  <span
+                    >Superficie aplicada
+                    <strong>{{ superficieHa | number: '1.0-4' }} ha</strong></span
+                  >
+                  @if (unidadSuperficieCampo === 'cuadras') {
+                    <small>1 cuadra equivale a 1,5625 ha.</small>
+                  }
+                </div>
+              </div>
+            }
+            @case (2) {
+              <div class="campo-contenido">
+                <header>
+                  <h3 id="campo-titulo-2">Confirma las medidas del canal</h3>
+                  <p>Revisa los valores actuales del simulador con tus mediciones en terreno.</p>
+                </header>
+                <div class="campo-campos canal-campos">
+                  <label for="campo-tirante"
+                    >Tirante de agua (cm)
+                    <input
+                      id="campo-tirante"
+                      type="number"
+                      inputmode="decimal"
+                      min="0"
+                      step="any"
+                      [(ngModel)]="canalCampo.tirante"
+                    />
+                    <small>Altura vertical desde el fondo hasta la superficie del agua.</small>
+                  </label>
+                  <label for="campo-ancho"
+                    >Ancho del fondo (m)
+                    <input
+                      id="campo-ancho"
+                      type="number"
+                      inputmode="decimal"
+                      min="0"
+                      step="any"
+                      [(ngModel)]="canalCampo.ancho"
+                    />
+                  </label>
+                  <label for="campo-pendiente"
+                    >Pendiente del canal (%)
+                    <input
+                      id="campo-pendiente"
+                      type="number"
+                      inputmode="decimal"
+                      min="0"
+                      step="any"
+                      [(ngModel)]="canalCampo.pendiente"
+                    />
+                  </label>
+                  <label for="campo-material"
+                    >Material del canal
+                    <select id="campo-material" [(ngModel)]="canalCampo.rugosidad">
+                      @for (material of materialesCanal; track material.rugosidad) {
+                        <option [ngValue]="material.rugosidad">{{ material.etiqueta }}</option>
+                      }
+                    </select>
+                  </label>
+                </div>
+                @if (canaletas.length) {
+                  <div class="campo-compuertas">
+                    <h4>
+                      Compuertas simuladas
+                      <small
+                        >{{ compuertasCampoAbiertas }} de {{ canaletas.length }} abiertas</small
+                      >
+                    </h4>
+                    <div class="campo-cultivos" role="group" aria-label="Compuertas del turno">
+                      @for (canaleta of canaletas; track canaleta.id; let i = $index) {
+                        <button
+                          type="button"
+                          [attr.aria-pressed]="canaleta.abierta !== false"
+                          (click)="alternarCompuertaCampo(canaleta.id)"
+                        >
+                          {{ i + 1 }} · {{ canaleta.abierta === false ? 'Cerrada' : 'Abierta' }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+            @case (3) {
+              <div class="campo-contenido">
+                <header><h3 id="campo-titulo-3">Resultado del turno</h3></header>
+                <div class="campo-resultado" [class.sin-turno]="!turnoCampoEjecutable">
+                  <span>Duración estimada</span>
+                  <strong>{{ duracionCampo }}</strong>
+                  <p>{{ cultivoActual.nombre }} · {{ superficieHa | number: '1.0-4' }} ha</p>
+                  @if (volumenObjetivoM3 > 0 && !turnoCampoEjecutable) {
+                    <p>
+                      Revisa el tirante, la pendiente y las compuertas antes de programar el riego.
+                    </p>
+                  } @else if (volumenObjetivoM3 === 0 && climaService.ajusteActivo()) {
+                    <p>El ajuste por lluvia sugiere postergar el turno.</p>
+                  }
+                </div>
+                <dl class="campo-resultados">
+                  <div>
+                    <dt>Caudal estimado</dt>
+                    <dd>{{ caudalLps | number }} L/s</dd>
+                  </div>
+                  <div>
+                    <dt>Volumen objetivo</dt>
+                    <dd>{{ volumenObjetivoM3 | number }} m³</dd>
+                  </div>
+                  <div>
+                    <dt>Costo de referencia</dt>
+                    <dd>{{ costoTotalCLP | number }} CLP</dd>
+                  </div>
+                </dl>
+                <div class="campo-equivalencia">
+                  <span
+                    >Ajuste por clima
+                    <strong>{{
+                      climaService.ajusteActivo() ? 'Aplicado' : 'Sin aplicar'
+                    }}</strong></span
+                  >
+                  <a routerLink="/dashboard/clima">Consultar clima</a>
+                </div>
+                @if (turnoCampoEjecutable) {
+                  <div class="campo-acciones">
+                    <button
+                      type="button"
+                      class="dashboard-button"
+                      (click)="escucharInstruccionVoz()"
+                    >
+                      Escuchar estimación
+                    </button>
+                    <button type="button" class="dashboard-button" (click)="enviarOrdenWhatsApp()">
+                      Preparar mensaje de WhatsApp
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          }
+
+          <p *ngIf="errorCampo" class="campo-error" role="alert">{{ errorCampo }}</p>
+          <div class="campo-feedback" role="status" *ngIf="pasoCampo === 3 && mensajeAlerta">
+            {{ mensajeAlerta }}
+          </div>
+          <footer class="campo-navegacion">
+            <button
+              *ngIf="pasoCampo > 1"
+              type="button"
+              class="dashboard-button"
+              (click)="volverCampo(campoPanel)"
+            >
+              Atrás
+            </button>
+            @if (pasoCampo < 3) {
+              <button
+                type="button"
+                class="dashboard-button button-primary"
+                (click)="avanzarCampo(campoPanel)"
+              >
+                {{ pasoCampo === 1 ? 'Medir el canal' : 'Ver resultado' }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="dashboard-button button-primary"
+                [disabled]="guardando || !turnoCampoEjecutable"
+                (click)="guardarTurnoActual()"
+              >
+                {{ guardando ? 'Guardando…' : 'Guardar turno' }}
+              </button>
+            }
+          </footer>
+        </section>
+      }
+
+      <div class="work-split" *ngIf="modoInterfaz === 'tecnico'">
+        <app-inspector-panel
+          [nombrePredio]="nombrePredio"
+          [anchoM]="parcelaAnchoM"
+          [largoM]="parcelaLargoM"
+          [superficieHa]="superficieHa"
+          [numCuarteles]="numCuarteles"
+          [cultivoKey]="cultivoKey"
+          [ubicacionCanal]="ubicacionCanal"
+          [anchoBase]="anchoBase"
+          [tiranteCm]="tiranteCm"
+          [pendientePorc]="pendientePorc"
+          [tarifaM3CLP]="tarifaM3CLP"
+          [rugosidadManning]="rugosidadManning"
+          [guardando]="guardando"
+          (cambioParametros)="onCambioParametros($event)"
+          (agregarCanaleta)="onAgregarCanaleta()"
+          (conmutarOrientacion)="onConmutarOrientacion()"
+          (guardarTurno)="guardarTurnoActual()"
+        ></app-inspector-panel>
+
+        <app-cad-canvas
+          [anchoM]="parcelaAnchoM"
+          [largoM]="parcelaLargoM"
+          [superficieHa]="superficieHa"
+          [pendientePorc]="pendientePorc"
+          [caudalLps]="caudalLps"
+          [rugosidadManning]="rugosidadManning"
+          [cultivo]="cultivoActual"
+          [canaletas]="canaletas"
+          [ubicacionCanal]="ubicacionCanal"
+          [orientacionRegaderas]="orientacionRegaderas"
+          [posicionCanalMatriz]="posicionCanalMatriz"
+          [numCuarteles]="numCuarteles"
+          (posicionCanalMatrizChange)="posicionCanalMatriz = $event"
+          (canaletasChange)="onCanaletasChange($event)"
+          (dimensionesChange)="onDimensionesChange($event)"
+          (eliminarCanaleta)="onEliminarCanaletaChild($event)"
+        ></app-cad-canvas>
+      </div>
+    </section>
+
+    <section
+      #panelComparacion
+      class="comparison"
+      [hidden]="modoInterfaz !== 'tecnico'"
+      aria-labelledby="comparacion-heading"
+      tabindex="-1"
+    >
+      <header class="section-heading">
+        <div>
+          <h2 id="comparacion-heading">
+            <app-dashboard-icon nombre="comparar" /> Comparar escenarios
+          </h2>
+          <p>
+            Guarda el resultado actual como A, cambia los parámetros y guarda el nuevo resultado
+            como B.
+          </p>
+        </div>
+        <div class="header-actions" *ngIf="modoInterfaz === 'tecnico'">
+          <button
+            type="button"
+            class="dashboard-button button-primary"
+            (click)="capturarEscenario('A')"
+          >
+            {{ escenarios.A ? 'Actualizar A' : 'Guardar A' }}
+          </button>
+          <button type="button" class="dashboard-button" (click)="capturarEscenario('B')">
+            {{ escenarios.B ? 'Actualizar B' : 'Guardar B' }}
+          </button>
+          <button
+            *ngIf="escenarios.A || escenarios.B"
+            type="button"
+            class="dashboard-button"
+            (click)="limpiarEscenarios()"
+          >
+            Limpiar comparación
+          </button>
+        </div>
+      </header>
+      <p *ngIf="errorEscenarios" role="alert">{{ errorEscenarios }}</p>
+      <p *ngIf="!escenarios.A && !escenarios.B" class="comparison-empty">
+        Todavía no hay escenarios guardados para comparar.
+      </p>
+      @if (escenarios.A || escenarios.B) {
+        <div class="scenario-context">
+          @for (letra of ['A', 'B']; track letra) {
+            @let escenario = letra === 'A' ? escenarios.A : escenarios.B;
+            <article>
+              <h3>Escenario {{ letra }}</h3>
+              @if (escenario) {
+                <p>
+                  <strong>{{ escenario.predio }}</strong> · {{ escenario.cultivo }}
+                </p>
+                <p>
+                  {{ escenario.superficieHa | number }} ha · Tirante
+                  {{ escenario.tiranteCm | number }} cm · Tarifa
+                  {{ escenario.tarifa | number }} CLP/m³
+                </p>
+                <p>
+                  {{ escenario.ajusteClimatico ? 'Con ajuste climático' : 'Sin ajuste climático' }}
+                </p>
+              } @else {
+                <p>Pendiente de guardar.</p>
+              }
+            </article>
+          }
+        </div>
+        <div
+          class="comparison-scroll"
+          role="region"
+          aria-label="Tabla de comparación de escenarios"
+          tabindex="0"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Indicador</th>
+                <th scope="col">Escenario A</th>
+                <th scope="col">Escenario B</th>
+                <th scope="col">Diferencia (B − A)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (metrica of metricasEscenario; track metrica.clave) {
+                @let valorA = escenarios.A?.[metrica.clave];
+                @let valorB = escenarios.B?.[metrica.clave];
+                <tr>
+                  <th scope="row">
+                    {{ metrica.etiqueta }} <span>({{ metrica.unidad }})</span>
+                  </th>
+                  <td>{{ (valorA | number) ?? '—' }}</td>
+                  <td>{{ (valorB | number) ?? '—' }}</td>
+                  <td>
+                    @if (valorA != null && valorB != null) {
+                      {{ valorB > valorA ? '+' : '' }}{{ valorB - valorA | number }}
+                    } @else {
+                      —
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <small
+          >Los escenarios se mantienen durante esta sesión del dashboard. Para registrar el turno
+          actual, usa «Guardar turno».</small
+        >
+      }
+    </section>
+  </div></ng-template
+>

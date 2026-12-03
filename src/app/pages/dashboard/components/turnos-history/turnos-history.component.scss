@@ -1,5 +1,4 @@
 .history-section {
-  margin-top: 1.5rem;
   width: 100%;
 }
 
@@ -15,7 +14,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.25rem 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem clamp(0.85rem, 2vw, 1.5rem);
   border-bottom: 1px solid #f1f5f9;
 
   .header-title {
@@ -28,26 +29,42 @@
       color: #2d6a4f;
     }
 
-    h3 {
+    h2 {
       font-size: 1.1rem;
       font-weight: 700;
       margin: 0;
     }
   }
 
-  .badge-mongo {
+  .btn-exportar {
     background: #e8f5e9;
     color: #2e7d32;
     font-size: 0.75rem;
     font-weight: 600;
     padding: 0.35rem 0.75rem;
-    border-radius: 9999px;
+    border-radius: 0.55rem;
     border: 1px solid #a5d6a7;
+    min-height: 2.5rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: #d6ebd8; }
+    &:disabled { cursor: default; opacity: 0.65; }
   }
 }
 
 .table-container {
   overflow-x: auto;
+}
+
+.btn-ver-turno {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #b7d1c2;
+  border-radius: 0.45rem;
+  background: #f1f7f0;
+  color: #225747;
+  margin-inline-end: 0.35rem;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .flumen-table {

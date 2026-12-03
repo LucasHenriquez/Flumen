@@ -1,0 +1,432 @@
+.flumen-app-layout {
+  background: #f3f5ef;
+  height: 100dvh;
+
+  .skip-link {
+    position: absolute;
+    inset: 0.75rem auto auto 0.75rem;
+    z-index: 250;
+    transform: translateY(-180%);
+    border-radius: 0.45rem;
+    border: 1px solid #bbcdbf;
+    padding: 0.65rem 0.8rem;
+    background: #fff;
+    color: #173029;
+    font-weight: 700;
+
+    &:focus {
+      transform: none;
+    }
+  }
+}
+
+.flumen-app-layout .app-sidebar {
+  height: 100dvh;
+  overflow-y: auto;
+  a.nav-item {
+    text-decoration: none;
+  }
+
+  :is(a, button):focus-visible {
+    outline: 2px solid #92e4bd;
+    outline-offset: -3px;
+  }
+
+  .user-chip {
+    font: inherit;
+    text-align: left;
+    background: transparent;
+    border: 0;
+  }
+}
+
+.flumen-app-layout .main-workspace {
+  min-width: 0;
+  height: 100dvh;
+  padding: clamp(1.25rem, 2.75vw, 3rem);
+  gap: clamp(1.3rem, 2.5vw, 2.35rem);
+  color: #173029;
+
+  > * {
+    flex-shrink: 0;
+  }
+  router-outlet {
+    display: none;
+  }
+
+  :is(button, select, input, textarea, a):focus-visible {
+    outline: 2px solid #087562;
+    outline-offset: 3px;
+  }
+
+  .dashboard-header,
+  .section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .dashboard-header {
+    border-bottom: 1px solid #cdd9ce;
+    padding-bottom: clamp(0.9rem, 2vw, 1.5rem);
+
+    h1 {
+      font-size: clamp(2rem, 4vw, 3.5rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.05em;
+      margin: 0;
+    }
+
+    p {
+      margin: 0.4rem 0 0;
+      color: #465c52;
+      overflow-wrap: anywhere;
+    }
+    .dashboard-purpose {
+      max-width: 47ch;
+    }
+    .dashboard-property {
+      margin-top: 0.7rem;
+      font-size: 0.86rem;
+    }
+    .dashboard-property strong {
+      margin-inline-start: 0.3rem;
+      color: #225747;
+    }
+  }
+
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .dashboard-button,
+  .mode-pills button {
+    border: 1px solid #bbcdbf;
+    background: #fff;
+    color: #17382c;
+    border-radius: 0.55rem;
+    min-height: 2.65rem;
+    padding: 0.5rem 0.85rem;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 650;
+    cursor: pointer;
+    text-decoration: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+
+    &:hover {
+      background: #e8efe7;
+    }
+  }
+
+  .button-primary,
+  .mode-pills button[aria-pressed='true'] {
+    border-color: #225747;
+    background: #225747;
+    color: #fff;
+
+    &:hover {
+      background: #184436;
+    }
+  }
+
+  .top-kpi-bar {
+    gap: clamp(0.5rem, 1.25vw, 1rem);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+
+    .kpi-card {
+      min-width: 0;
+      min-height: 5.75rem;
+      border-color: #d7e2d7;
+      gap: clamp(0.5rem, 1.3vw, 1rem);
+
+      &:first-child {
+        background: #ebf3e6;
+      }
+      .kpi-data small {
+        color: #53665f;
+      }
+    }
+
+    .kpi-label {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      justify-content: space-between;
+    }
+  }
+
+  .dashboard-section {
+    display: grid;
+    min-width: 0;
+    gap: 0.9rem;
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2vw, 1.75rem);
+      letter-spacing: -0.03em;
+    }
+  }
+
+  .mode-pills {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border-radius: 0.7rem;
+    background: #e3ece2;
+
+    button:not([aria-pressed='true']) {
+      background: transparent;
+      border-color: transparent;
+
+      &:hover {
+        background: #fff;
+      }
+    }
+  }
+
+  .turno-feedback:empty {
+    display: none;
+  }
+
+  .work-split {
+    grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
+    gap: clamp(0.75rem, 1.4vw, 1.2rem);
+  }
+
+  .conditions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+
+  .weather-advisor-bar {
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    background: #fff;
+    border-color: #d7e2d7;
+  }
+
+  .condition-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+  }
+
+  .weather-advisor-bar :is(h3, p) {
+    margin: 0;
+  }
+  .weather-advisor-bar h3 {
+    font-size: 1rem;
+  }
+
+  .metric-detail {
+    border: 1px solid #bfd5c7;
+    border-radius: 0.45rem;
+    background: #fff;
+    color: #225747;
+    inline-size: 2rem;
+    block-size: 2rem;
+    font-size: 1rem;
+    flex-shrink: 0;
+    cursor: pointer;
+
+    &:hover {
+      background: #e1f0e6;
+    }
+  }
+
+  .savings-title h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+.simulator-page {
+  display: grid;
+  min-width: 0;
+  gap: clamp(1rem, 2.5vw, 2rem);
+}
+
+.dashboard-back {
+  color: #225747;
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 650;
+  margin-bottom: 0.4rem;
+}
+
+.comparison {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  padding: clamp(0.9rem, 2.1vw, 1.5rem);
+  border: 1px solid #d7e2d7;
+  border-radius: 0.85rem;
+  background: #fff;
+
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: clamp(1.15rem, 2vw, 1.4rem);
+  }
+  p,
+  small {
+    color: #465c52;
+  }
+  .section-heading p {
+    margin-top: 0.4rem;
+  }
+  .comparison-empty {
+    background: #f1f5ef;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.55rem;
+  }
+
+  .scenario-context {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0.7rem;
+    article {
+      background: #f1f5ef;
+      border: 1px solid #d7e2d7;
+      border-radius: 0.55rem;
+      padding: 0.75rem;
+      overflow-wrap: anywhere;
+    }
+    h3 {
+      margin-bottom: 0.25rem;
+      font-size: 0.95rem;
+    }
+    p {
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+  }
+
+  .comparison-scroll {
+    overflow: auto;
+    border: 1px solid #d7e2d7;
+    border-radius: 0.55rem;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td {
+    text-align: start;
+    white-space: nowrap;
+    padding: 0.65rem;
+    font-size: 0.85rem;
+  }
+  thead {
+    background: #edf4ed;
+  }
+  tbody tr {
+    border-top: 1px solid #e4ece4;
+  }
+  tbody span {
+    color: #465c52;
+    font-weight: 400;
+  }
+}
+
+.modal-detail {
+  color: #173029;
+
+  .detail-body > p {
+    margin: 0;
+    line-height: 1.5;
+    color: #3e5148;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0.6rem;
+    margin: 0;
+
+    > div {
+      padding: 0.75rem;
+      border-radius: 0.6rem;
+      background: #f0f5ee;
+      border: 1px solid #d7e2d7;
+    }
+
+    dt {
+      font-size: 0.78rem;
+      color: #465c52;
+    }
+    dd {
+      margin: 0.25rem 0 0;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .detail-note {
+    padding: 0.75rem;
+    border-inline-start: 3px solid #358466;
+    background: #f1f7f0;
+  }
+}
+
+.modal-overlay :is(button, select, input):focus-visible {
+  outline: 2px solid #087562;
+  outline-offset: 2px;
+}
+
+@media (max-width: 1120px) {
+  .flumen-app-layout .main-workspace .work-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .flumen-app-layout .main-workspace .conditions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .flumen-app-layout .main-workspace {
+    padding: 0.85rem;
+    gap: 1.25rem;
+    .top-kpi-bar {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .top-kpi-bar .kpi-card {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+
+  .flumen-app-layout .app-sidebar:not(.mobile-open) {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flumen-app-layout .app-sidebar {
+    transition: none;
+  }
+}

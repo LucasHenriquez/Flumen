@@ -4,8 +4,7 @@
 <div class="auth-wrapper">
   <!-- VIDEO DE FONDO Y OVERLAY -->
   <div class="video-container">
-    <video autoplay muted loop playsinline preload="auto" class="bg-video">
-      <source src="/videos/flumen-hero-landing-page.mp4" type="video/mp4">
+    <video autoplay [muted]="true" loop playsinline preload="metadata" class="bg-video" aria-hidden="true">
       <source src="/videos/flumen-hero-landing-page.mp4" type="video/mp4">
     </video>
     <div class="video-overlay"></div>

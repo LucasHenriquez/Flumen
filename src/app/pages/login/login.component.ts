@@ -33,6 +33,7 @@ export class LoginComponent {
   ) {}
 
   onLogin(): void {
+    if (this.cargando) return;
     this.notificacion = null;
 
     if (!this.credentials.correo || !this.credentials.password) {
@@ -46,26 +47,21 @@ export class LoginComponent {
     this.cargando = true;
 
     const payload = {
-      email: this.credentials.correo,
-      correo: this.credentials.correo,
+      correo: this.credentials.correo.trim(),
       password: this.credentials.password
     };
 
     this.authService.login(payload).subscribe({
-      next: (res: any) => {
-        this.cargando = false;
-        this.notificacion = {
-          tipo: 'exito',
-          mensaje: '¡Acceso verificado! Redirigiendo al panel...'
-        };
-
-        if (res.token) {
-          this.authService.guardarSesion(res.token, res.usuario);
+      next: (res) => {
+        if (!this.authService.guardarSesion(res.token, res.usuario)) {
+          this.cargando = false;
+          this.notificacion = {
+            tipo: 'error',
+            mensaje: 'Habilita el almacenamiento del sitio en tu navegador para iniciar sesión.'
+          };
+          return;
         }
-
-        setTimeout(() => {
-          this.router.navigate(['/dashboard']);
-        }, 700);
+        this.router.navigate(['/dashboard']);
       },
       error: (err: any) => {
         this.cargando = false;

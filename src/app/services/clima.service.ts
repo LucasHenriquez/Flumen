@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 
 export interface ZonaAgricolaClima {
   id: string;
@@ -56,16 +57,88 @@ export const ZONAS_AGRICOLAS_CHILE: ZonaAgricolaClima[] = [
   { id: 'la_pintana', provincia: 'Cordillera y Periurbano', nombre: 'La Pintana (Campus Antumapu / El Castillo Agrícola)', lat: -33.583, lon: -70.634 }
 ];
 
-@Injectable({
-  providedIn: 'root'
-})
+interface PronosticoOpenMeteo {
+  current?: { time: string } & Partial<Record<string, number | null>>;
+  daily?: { time: string[] } & Partial<Record<string, (number | null)[]>>;
+  hourly?: { time: string[] } & Partial<Record<string, (number | null)[]>>;
+}
+
+@Injectable()
 export class ClimaService {
-  private readonly API_URL = 'https://api.open-meteo.com/v1/forecast';
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private consulta?: Subscription;
+  private readonly zona = signal(ZONAS_AGRICOLAS_CHILE[0]);
+  private readonly pronostico = signal<PronosticoOpenMeteo | null>(null);
+  private readonly cargando = signal(false);
+  private readonly error = signal('');
+  private readonly ajuste = signal(false);
 
-  constructor(private http: HttpClient) {}
+  readonly zonaActual = this.zona.asReadonly();
+  readonly datos = this.pronostico.asReadonly();
+  readonly enCurso = this.cargando.asReadonly();
+  readonly mensajeError = this.error.asReadonly();
+  readonly ajusteActivo = this.ajuste.asReadonly();
 
-  obtenerPronosticoAgricola(lat: number, lon: number): Observable<any> {
-    const url = `${this.API_URL}?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m&daily=precipitation_sum,temperature_2m_max,et0_fao_evapotranspiration&timezone=America%2FSantiago&forecast_days=3`;
-    return this.http.get(url);
+  get lluviaHoyManana(): number | null {
+    const precipitacion = this.datos()?.daily?.['precipitation_sum'];
+    const [hoy, manana] = precipitacion ?? [];
+    return hoy == null || manana == null ? null : hoy + manana;
+  }
+
+  get factorAjuste(): number | null {
+    const lluvia = this.lluviaHoyManana;
+    const maxima = this.datos()?.daily?.['temperature_2m_max']?.[0];
+    const et0 = this.datos()?.daily?.['et0_fao_evapotranspiration']?.[0];
+    if (lluvia === null) return null;
+    if (lluvia >= 12) return 0;
+    if (lluvia >= 5) return 0.6;
+    if (maxima == null || et0 == null) return null;
+    return maxima >= 33 || et0 >= 6 ? 1.15 : 1;
+  }
+
+  alternarAjuste(): void {
+    const factor = this.factorAjuste;
+    if (factor !== null && factor !== 1) this.ajuste.update(activo => !activo);
+  }
+
+  cargar(idZona = this.zona().id): void {
+    const zona = ZONAS_AGRICOLAS_CHILE.find(item => item.id === idZona);
+    if (!zona) return;
+
+    this.consulta?.unsubscribe();
+    this.zona.set(zona);
+    this.pronostico.set(null);
+    this.ajuste.set(false);
+    this.error.set('');
+    this.cargando.set(true);
+
+    this.consulta = this.http.get<PronosticoOpenMeteo>(
+      'https://api.open-meteo.com/v1/forecast',
+      {
+        params: {
+          latitude: zona.lat,
+          longitude: zona.lon,
+          timezone: 'America/Santiago',
+          forecast_days: 7,
+          current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m',
+          daily: 'weather_code,temperature_2m_min,temperature_2m_max,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,et0_fao_evapotranspiration',
+          hourly: 'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m'
+        }
+      }
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: respuesta => {
+        if (respuesta?.current?.time && respuesta.daily?.time?.length) {
+          this.pronostico.set(respuesta);
+        } else {
+          this.error.set('El pronóstico llegó incompleto. Intenta consultarlo de nuevo.');
+        }
+        this.cargando.set(false);
+      },
+      error: () => {
+        this.error.set('No se pudo cargar el pronóstico de esta zona.');
+        this.cargando.set(false);
+      }
+    });
   }
 }

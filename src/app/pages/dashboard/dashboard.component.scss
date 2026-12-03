@@ -1,5 +1,5 @@
-$c-sidebar-bg: #09101a;
-$c-sidebar-border: #152232;
+$c-sidebar-bg: #152e27;
+$c-sidebar-border: #294339;
 $c-text-main: #0f172a;
 $c-text-muted: #64748b;
 $c-leaf: #1b4332;
@@ -9,14 +9,14 @@ $c-blue: #0284c7;
 
 :host {
   display: block;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
   overflow: hidden;
 }
 
 .flumen-app-layout {
   display: flex;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
   background-color: #f1f5f9;
   overflow: hidden;
@@ -49,11 +49,14 @@ $c-blue: #0284c7;
       min-width: 76px;
 
       .brand-wrapper { justify-content: center; }
+      .sidebar-header { padding-inline: 0.375rem; }
       .nav-item { justify-content: center; padding: 0.8rem; }
       .sidebar-footer {
+        align-items: center;
         justify-content: center;
         padding: 0.75rem 0.25rem;
         .user-chip, .btn-logout span { display: none; }
+        .btn-logout { align-self: center; }
       }
     }
 
@@ -62,6 +65,8 @@ $c-blue: #0284c7;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.15rem;
+      flex-shrink: 0;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 
       .brand-wrapper {
@@ -77,8 +82,8 @@ $c-blue: #0284c7;
         }
 
         .brand-text {
-          h2 {
-            margin: 0;
+          strong {
+            display: block;
             font-size: 1.18rem;
             font-weight: 900;
             letter-spacing: 0.8px;
@@ -121,15 +126,21 @@ $c-blue: #0284c7;
     }
 
     .sidebar-nav {
-      flex: 1;
+      flex: 1 1 auto;
+      min-height: 0;
       padding: 1.25rem 0.75rem;
       display: flex;
       flex-direction: column;
       gap: 0.45rem;
-      overflow-y: auto;
+      overflow: hidden auto;
 
       .nav-item {
-        width: 100%;
+        align-self: stretch;
+        box-sizing: border-box;
+        width: auto;
+        min-width: 0;
+        min-height: 44px;
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         gap: 0.85rem;
@@ -189,7 +200,9 @@ $c-blue: #0284c7;
       padding: 0.9rem;
       border-top: 1px solid rgba(255, 255, 255, 0.06);
       display: flex;
-      align-items: center;
+      align-items: stretch;
+      flex-direction: column;
+      flex-shrink: 0;
       justify-content: space-between;
       gap: 0.5rem;
       background: rgba(0, 0, 0, 0.15);
@@ -233,13 +246,12 @@ $c-blue: #0284c7;
             overflow: hidden;
             text-overflow: ellipsis;
           }
-          span {
+          .user-role {
             display: block;
             font-size: 0.68rem;
-            color: #64748b;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            color: #b2c5ba;
+            white-space: normal;
+            overflow-wrap: anywhere;
           }
         }
       }
@@ -257,6 +269,8 @@ $c-blue: #0284c7;
         font-size: 0.76rem;
         font-weight: 700;
         flex-shrink: 0;
+        min-height: 40px;
+        align-self: start;
         transition: background 0.15s;
 
         &:hover {
@@ -283,68 +297,6 @@ $c-blue: #0284c7;
 
     .mobile-topbar {
       display: none;
-    }
-
-    /* BARRA DE SELECCIÓN MODO CAMPO VS TÉCNICO */
-    .experience-mode-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      background: #ffffff;
-      padding: 0.6rem 0.9rem;
-      border-radius: 12px;
-      border: 1px solid #cbd5e1;
-
-      .mode-pills {
-        display: flex;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-
-        .mode-btn {
-          padding: 0.55rem 1rem;
-          border-radius: 8px;
-          border: 2px solid #e2e8f0;
-          background: #f8fafc;
-          color: #334155;
-          font-size: 0.85rem;
-          font-weight: 800;
-          cursor: pointer;
-          transition: all 0.15s;
-
-          &.active {
-            background: #1b4332;
-            border-color: #1b4332;
-            color: #ffffff;
-            box-shadow: 0 3px 10px rgba(27, 67, 50, 0.25);
-          }
-        }
-      }
-
-      .btn-report-canal {
-        background: #fef2f2;
-        border: 1.5px solid #fca5a5;
-        color: #991b1b;
-        padding: 0.5rem 0.9rem;
-        border-radius: 8px;
-        font-size: 0.82rem;
-        font-weight: 800;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-
-        &:hover { background: #fee2e2; }
-
-        .inc-badge {
-          background: #dc2626;
-          color: #ffffff;
-          border-radius: 50%;
-          padding: 0.1rem 0.45rem;
-          font-size: 0.72rem;
-        }
-      }
     }
 
     /* KPI CARDS */
@@ -490,309 +442,10 @@ $c-blue: #0284c7;
       gap: 0.85rem;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
 
-      .weather-zone-selector {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        max-width: 100%;
-
-        .weather-badge {
-          background: #e0f2fe;
-          color: #0369a1;
-          font-size: 0.72rem;
-          font-weight: 800;
-          padding: 0.2rem 0.55rem;
-          border-radius: 6px;
-          white-space: nowrap;
-        }
-
-        select {
-          border: 1px solid #cbd5e1;
-          border-radius: 6px;
-          padding: 0.25rem 0.5rem;
-          font-size: 0.78rem;
-          font-weight: 700;
-          color: #1e293b;
-          background: #f8fafc;
-          cursor: pointer;
-          outline: none;
-          max-width: 270px;
-
-          &:focus { border-color: #0284c7; }
-        }
-      }
-
-      .weather-metrics {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
-        font-size: 0.78rem;
-        color: #475569;
-
-        .w-item strong { color: #0f172a; }
-        .w-item small { color: #64748b; }
-      }
-
-      .weather-actions-group {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        flex-wrap: wrap;
-
-        .weather-recommendation {
-          font-size: 0.76rem;
-          padding: 0.3rem 0.65rem;
-          border-radius: 6px;
-          background: #f0fdf4;
-          color: #166534;
-          border: 1px solid #bbf7d0;
-
-          &.rain-stop { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
-          &.heat-alert { background: #fff7ed; color: #9a3412; border-color: #fed7aa; }
-        }
-
-        .btn-apply-weather {
-          background: #0284c7;
-          color: #ffffff;
-          border: none;
-          border-radius: 6px;
-          padding: 0.35rem 0.7rem;
-          font-size: 0.74rem;
-          font-weight: 800;
-          cursor: pointer;
-          transition: all 0.15s;
-
-          &:hover { background: #0369a1; }
-          &.active { background: #16a34a; }
-        }
-      }
     }
 
     /* VISTA SIMPLIFICADA PARA AGRICULTOR (MODO CAMPO 3 PASOS) */
-    .field-easy-wizard {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
 
-      .wizard-step-card {
-        background: #ffffff;
-        border: 2px solid #cbd5e1;
-        border-radius: 16px;
-        padding: 1.4rem;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-
-        .step-badge {
-          display: inline-block;
-          background: #e0f2fe;
-          color: #0369a1;
-          font-size: 0.76rem;
-          font-weight: 900;
-          padding: 0.25rem 0.65rem;
-          border-radius: 6px;
-          margin-bottom: 0.5rem;
-
-          &.badge-green {
-            background: #dcfce7;
-            color: #15803d;
-          }
-        }
-
-        h3 {
-          margin: 0 0 0.35rem 0;
-          font-size: 1.3rem;
-          font-weight: 900;
-          color: #0f172a;
-        }
-
-        .step-help {
-          margin: 0 0 1rem 0;
-          font-size: 0.95rem;
-          color: #475569;
-        }
-
-        .quick-crops-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-          gap: 0.75rem;
-          margin-bottom: 1rem;
-
-          .crop-tile {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 0.4rem;
-            padding: 1rem 0.5rem;
-            border-radius: 12px;
-            border: 2px solid #cbd5e1;
-            background: #f8fafc;
-            cursor: pointer;
-            transition: all 0.15s;
-
-            .tile-emoji { font-size: 2rem; }
-            strong { font-size: 0.95rem; color: #0f172a; }
-
-            &.selected {
-              background: #ecfdf5;
-              border-color: #16a34a;
-              box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
-            }
-          }
-        }
-
-        .easy-select-row {
-          display: flex;
-          flex-direction: column;
-          gap: 0.4rem;
-          label { font-size: 0.9rem; font-weight: 700; color: #334155; }
-          select {
-            height: 46px;
-            font-size: 1rem;
-            font-weight: 700;
-            border-radius: 10px;
-            border: 2px solid #cbd5e1;
-            padding: 0 0.75rem;
-          }
-        }
-
-        .unit-switcher {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 0.6rem;
-          margin-bottom: 1rem;
-
-          button {
-            padding: 0.75rem;
-            border-radius: 10px;
-            border: 2px solid #cbd5e1;
-            background: #f8fafc;
-            font-size: 0.92rem;
-            font-weight: 800;
-            cursor: pointer;
-
-            &.active {
-              background: #0284c7;
-              border-color: #0284c7;
-              color: #ffffff;
-            }
-          }
-        }
-
-        .quick-size-buttons {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 0.65rem;
-          margin-bottom: 1rem;
-
-          button {
-            padding: 0.85rem 0.5rem;
-            border-radius: 10px;
-            border: 2px solid #94a3b8;
-            background: #ffffff;
-            font-size: 0.95rem;
-            font-weight: 800;
-            color: #0f172a;
-            cursor: pointer;
-
-            &:hover {
-              border-color: #16a34a;
-              background: #f0fdf4;
-            }
-          }
-        }
-
-        .easy-number-input {
-          label { display: block; font-size: 0.9rem; font-weight: 700; margin-bottom: 0.4rem; }
-          .input-with-unit {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            flex-wrap: wrap;
-
-            input {
-              width: 140px;
-              height: 48px;
-              font-size: 1.25rem;
-              font-weight: 900;
-              text-align: center;
-              border: 2px solid #0284c7;
-              border-radius: 10px;
-            }
-
-            span { font-size: 1rem; font-weight: 800; color: #1e293b; }
-          }
-        }
-
-        &.result-highlight-card {
-          background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
-          border-color: #16a34a;
-
-          .giant-time-box {
-            background: #1b4332;
-            color: #ffffff;
-            padding: 1.25rem;
-            border-radius: 14px;
-            text-align: center;
-            margin: 0.85rem 0;
-
-            .giant-time {
-              display: block;
-              font-size: 2rem;
-              font-weight: 900;
-              color: #86efac;
-              line-height: 1.15;
-            }
-
-            .giant-sub {
-              display: block;
-              font-size: 0.95rem;
-              color: #e2e8f0;
-              margin-top: 0.35rem;
-            }
-          }
-
-          .easy-summary-pills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-            margin-bottom: 1.2rem;
-
-            .e-pill {
-              background: #ffffff;
-              border: 1px solid #bbf7d0;
-              padding: 0.6rem 0.9rem;
-              border-radius: 10px;
-              font-size: 0.95rem;
-              color: #14532d;
-            }
-          }
-
-          .wizard-action-buttons {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 0.85rem;
-
-            button {
-              min-height: 54px;
-              border-radius: 12px;
-              border: none;
-              font-size: 1rem;
-              font-weight: 900;
-              cursor: pointer;
-              padding: 0.75rem 1rem;
-              transition: transform 0.1s;
-
-              &:active { transform: scale(0.98); }
-            }
-
-            .btn-voice-read { background: #0284c7; color: #ffffff; }
-            .btn-whatsapp-send { background: #16a34a; color: #ffffff; }
-            .btn-save-easy { background: #0f172a; color: #ffffff; }
-          }
-        }
-      }
-    }
 
     /* TARJETA DE IMPACTO Y AHORRO HÍDRICO */
     .savings-impact-bar {
@@ -891,18 +544,25 @@ $c-blue: #0284c7;
      ======================================================== */
   .modal-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(10, 15, 20, 0.7);
-    backdrop-filter: blur(4px);
-    display: flex;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    background: transparent;
     align-items: center;
     justify-content: center;
     padding: 1rem;
     box-sizing: border-box;
-    z-index: 1000;
+
+    &[open] { display: flex; }
+
+    &::backdrop {
+      background: rgba(16, 36, 30, 0.6);
+      backdrop-filter: blur(4px);
+    }
 
     .modal-card {
       width: 100%;
@@ -911,7 +571,10 @@ $c-blue: #0284c7;
       border-radius: 14px;
       border: 1px solid #e2e8f0;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-      overflow: visible !important;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
 
       &.modal-agenda {
         max-width: 640px;
@@ -1021,6 +684,7 @@ $c-blue: #0284c7;
       }
 
       .modal-header {
+        flex-shrink: 0;
         padding: 1.1rem 1.25rem;
         border-bottom: 1px solid #e2e8f0;
         display: flex;
@@ -1035,7 +699,7 @@ $c-blue: #0284c7;
           gap: 0.6rem;
           color: $c-text-main;
 
-          h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+          h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
           svg { color: $c-green; }
         }
 
@@ -1055,7 +719,9 @@ $c-blue: #0284c7;
         display: flex;
         flex-direction: column;
         gap: 0.9rem;
-        overflow: visible;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
 
         .config-field {
           display: flex;
@@ -1108,6 +774,7 @@ $c-blue: #0284c7;
       }
 
       .modal-footer {
+        flex-shrink: 0;
         padding: 1rem 1.25rem;
         background: #f8fafc;
         border-top: 1px solid #e2e8f0;
@@ -1243,10 +910,6 @@ $c-blue: #0284c7;
         flex-direction: column;
         align-items: stretch;
 
-        .weather-zone-selector select {
-          max-width: 100%;
-          flex: 1;
-        }
       }
 
       .savings-impact-bar {

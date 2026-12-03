@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { AuthService } from './auth.service';
 
 export interface CalculoResponse {
   success: boolean;
@@ -12,16 +13,13 @@ export interface CalculoResponse {
   providedIn: 'root'
 })
 export class CalculoService {
-  private apiUrl = 'http://localhost:3000/api/calculos';
+  private readonly apiUrl = '/api/calculos';
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private authService: AuthService) {}
 
   private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('flumen_token') || '';
-    return new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
-    });
+    const token = this.authService.obtenerToken();
+    return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
   }
 
   guardarCalculo(data: any): Observable<CalculoResponse> {

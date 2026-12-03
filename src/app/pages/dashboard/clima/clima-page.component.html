@@ -1,0 +1,192 @@
+<div class="clima-page">
+  <header class="page-header">
+    <div>
+      <a routerLink="/dashboard" class="back-link">← Volver al resumen</a>
+      <h1>Clima agrícola</h1>
+      <p>{{ clima.zonaActual().nombre }}</p>
+    </div>
+    <label class="comuna">
+      Zona de pronóstico
+      <select [ngModel]="clima.zonaActual().id" (ngModelChange)="clima.cargar($event)">
+        @for (grupo of grupos; track grupo[0]) {
+          <optgroup [label]="grupo[0]">
+            @for (opcion of grupo[1]; track opcion.id) {
+              <option [value]="opcion.id">{{ opcion.nombre }}</option>
+            }
+          </optgroup>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (clima.enCurso()) {
+    <p class="estado" role="status">Cargando pronóstico para {{ clima.zonaActual().nombre }}…</p>
+  } @else if (clima.mensajeError()) {
+    <div class="estado" role="status">
+      <p>{{ clima.mensajeError() }}</p>
+      <button type="button" (click)="clima.cargar()">Reintentar</button>
+    </div>
+  } @else if (actualidad(); as actual) {
+    <div class="panorama">
+      <section class="actual" aria-labelledby="clima-actual">
+        <div class="actual-cabecera">
+          <div>
+            <h2 id="clima-actual">Condiciones actuales</h2>
+            <strong class="temperatura"
+              >{{ (actual.temperatura | number: '1.0-1') ?? '—' }}<span> °C</span></strong
+            >
+            <p>{{ actual.estado }}</p>
+          </div>
+          <small>Hora del pronóstico · {{ actual.fecha | date: 'dd/MM HH:mm' }}</small>
+        </div>
+        <dl class="actual-metricas">
+          <div>
+            <dt>Sensación térmica</dt>
+            <dd>{{ (actual.sensacion | number: '1.0-1') ?? '—' }} °C</dd>
+          </div>
+          <div>
+            <dt>Humedad relativa</dt>
+            <dd>{{ (actual.humedad | number) ?? '—' }} %</dd>
+          </div>
+          <div>
+            <dt>Viento</dt>
+            <dd>{{ (actual.viento | number: '1.0-1') ?? '—' }} km/h</dd>
+          </div>
+          <div>
+            <dt>Ráfagas</dt>
+            <dd>{{ (actual.rafagas | number: '1.0-1') ?? '—' }} km/h</dd>
+          </div>
+        </dl>
+      </section>
+      <section class="card riego" aria-labelledby="clima-riego">
+        <h2 id="clima-riego">Planificación del riego</h2>
+        <dl>
+          <div>
+            <dt>Lluvia de hoy y mañana</dt>
+            <dd>{{ (clima.lluviaHoyManana | number: '1.0-1') ?? '—' }} mm</dd>
+          </div>
+          <div>
+            <dt>ET₀ de hoy</dt>
+            <dd>{{ (dias()[0]?.et0 | number: '1.0-1') ?? '—' }} mm</dd>
+          </div>
+        </dl>
+        @let factor = clima.factorAjuste;
+        @switch (factor) {
+          @case (0) {
+            <p>La lluvia prevista sugiere postergar el turno.</p>
+          }
+          @case (0.6) {
+            <p>La lluvia prevista sugiere reducir el volumen simulado en un 40 %.</p>
+          }
+          @case (1.15) {
+            <p>
+              El calor o la evapotranspiración prevista sugieren aumentar el volumen simulado en un
+              15 %.
+            </p>
+          }
+          @case (1) {
+            <p>El modelo mantiene el volumen previsto para el turno.</p>
+          }
+          @default {
+            <p>Faltan datos para sugerir un ajuste.</p>
+          }
+        }
+        @if (factor !== null && factor !== 1) {
+          <button
+            type="button"
+            [attr.aria-pressed]="clima.ajusteActivo()"
+            (click)="clima.alternarAjuste()"
+          >
+            {{ clima.ajusteActivo() ? 'Quitar ajuste del simulador' : 'Aplicar al simulador' }}
+          </button>
+        }
+        <small
+          >ET₀ es la evapotranspiración de referencia. Los ajustes se aplican al turno que estás
+          simulando.</small
+        >
+      </section>
+    </div>
+
+    <section class="card datos" aria-labelledby="clima-semana">
+      <h2 id="clima-semana">Pronóstico de 7 días</h2>
+      <div
+        class="table-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Tabla del pronóstico semanal"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Condición</th>
+              <th scope="col">Mín. / máx. (°C)</th>
+              <th scope="col">Prob. lluvia (%)</th>
+              <th scope="col">Precipitación (mm)</th>
+              <th scope="col">Ráfagas (km/h)</th>
+              <th scope="col">ET₀ (mm)</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (dia of dias(); track dia.fecha; let primero = $first) {
+              <tr>
+                <th scope="row">{{ primero ? 'Hoy · ' : '' }}{{ dia.fecha | date: 'dd/MM' }}</th>
+                <td>{{ dia.estado }}</td>
+                <td>
+                  {{ (dia.min | number: '1.0-1') ?? '—' }} /
+                  {{ (dia.max | number: '1.0-1') ?? '—' }}
+                </td>
+                <td>{{ (dia.probabilidad | number) ?? '—' }}</td>
+                <td>{{ (dia.lluvia | number: '1.0-1') ?? '—' }}</td>
+                <td>{{ (dia.rafagas | number: '1.0-1') ?? '—' }}</td>
+                <td>{{ (dia.et0 | number: '1.0-1') ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card datos" aria-labelledby="clima-horas">
+      <h2 id="clima-horas">Próximas 24 horas</h2>
+      @if (horas().length) {
+        <div
+          class="table-scroll horas"
+          tabindex="0"
+          role="region"
+          aria-label="Tabla del pronóstico por hora"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Hora local</th>
+                <th scope="col">Temp. (°C)</th>
+                <th scope="col">Humedad (%)</th>
+                <th scope="col">Prob. lluvia (%)</th>
+                <th scope="col">Precipitación (mm)</th>
+                <th scope="col">Viento (km/h)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (hora of horas(); track hora.fecha) {
+                <tr>
+                  <th scope="row">{{ hora.fecha | date: 'dd/MM HH:mm' }}</th>
+                  <td>{{ (hora.temperatura | number: '1.0-1') ?? '—' }}</td>
+                  <td>{{ (hora.humedad | number) ?? '—' }}</td>
+                  <td>{{ (hora.probabilidad | number) ?? '—' }}</td>
+                  <td>{{ (hora.lluvia | number: '1.0-1') ?? '—' }}</td>
+                  <td>{{ (hora.viento | number: '1.0-1') ?? '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p>No hay datos por hora para esta zona.</p>
+      }
+    </section>
+    <footer>
+      Hora local de la zona · <a href="https://open-meteo.com/en/docs">Datos de Open-Meteo</a>
+    </footer>
+  }
+</div>
